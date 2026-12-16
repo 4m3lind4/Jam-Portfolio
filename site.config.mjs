@@ -53,7 +53,54 @@ export default {
     photo: "about/chef-photo.webp",
     // Link for the "Download PDF Resume" button. Leave empty to hide it.
     resumePdf: "",
-    // The ride at the end of the page: the chef pulls up, honks, and offers a
+    // The phone call in the living room. Each step is one line of Jam talking
+    // on the phone: `card` is the panel beside the phone, `bubble` is what she
+    // says. To use a recording instead of the typed babble, put the file in
+    // static/about/voice/ and set `audio`, e.g. audio: "about/voice/meet.mp3";
+    // the words then appear at the pace of the recording.
+    call: {
+      incoming: {
+        title: "Incoming call",
+        text: "Jam is calling from the kitchen. Pick up to hear her Introduction.",
+      },
+      steps: [
+        {
+          title: "Meet Jam",
+          card: "A quick introduction before we head to the kitchen.",
+          bubble: "Soo I heard you were looking for a Designer... my initials are JAM. I'm Jessica Amelinda Mang, a UI/UX designer who likes to experiment, make a mess, and create something worth serving.",
+          // The call transcript uses this instead of the bubble. Elsewhere a
+          // bubble that starts with its title shows that title in bold there.
+          transcript: "For those curious, my initials are JAM. I'm Jessica Amelinda Mang, a UI/UX designer who likes to experiment, make a mess, and create something worth serving.",
+          audio: "",
+        },
+        {
+          title: "Why I cook with design",
+          card: "Spot the little problems hiding in everyday life.",
+          bubble: "Why I cook with design. I've always thought outside the box, and being social by nature, I notice the little problems in people's everyday lives. Design technology gave me a way to turn those observations into real solutions.",
+          audio: "",
+        },
+        {
+          title: "How I get the recipe right",
+          card: "Reflect, iterate, and taste test with real people.",
+          bubble: "How I get the recipe right. Design is a lot like cooking. I reflect on what isn't working, iterate, and keep taste testing with real people until the recipe is right.",
+          audio: "",
+        },
+        {
+          title: "What that has served up",
+          card: "A few things that came out of the kitchen.",
+          bubble: "What that has served up. That habit put me on the UTS Dean's List in 2026, earned High Distinctions across interaction design, and grew UXID @ UTS, the society I founded, to 300+ members.",
+          audio: "",
+        },
+        {
+          title: "See you in the kitchen",
+          heading: "An invitation from Jam",
+          card: "End the call when you’re ready to head to the restaurant she will pick you up.",
+          bubble: "So, welcome to my kitchen. Let's see what I've been cooking.\n\nIF you want to come to the kitchen feel free to end this call and i can take u!",
+          audio: "",
+        },
+      ],
+    },
+    // The car at the window once you end the call: Jam pulls up, honks, and offers a
     // lift to the restaurant (the home page). "No" gets a cheeky answer.
     ride: {
       car: "about/car.webp",
@@ -70,6 +117,8 @@ export default {
         { answer: "I'll just keep honking until you say yes. *Honk! Honk! Honk!*", honk: 3, next: null },
       ],
       giveIn: "Fine, I'm coming!",
+      // What she says once you get in.
+      confirm: "Perfect. See you at the restaurant!",
     },
   },
 

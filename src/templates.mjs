@@ -70,6 +70,7 @@ ${head}
   <a class="wordmark" href="${root}"><img src="${root}jam-logo.webp" alt="${esc(config.name)}, home" width="44" height="44"></a>
   <nav aria-label="Main">
     ${config.about ? `<a href="${root}about/"${current === "about" ? ` aria-current="page"` : ""}>About</a>` : ""}
+    ${config.about ? `<a href="${root}about/#resume">Resume</a>` : ""}
     <a href="${root}#welcome"${current === "projects" ? ` aria-current="page"` : ""}>Projects</a>
     ${contact.length ? `<a href="${root}#contact">Contact</a>` : ""}
   </nav>
@@ -158,36 +159,19 @@ ${MENU_FONTS}
   return layout({ config, root: "", title: config.title, description: config.intro, body, head, scripts, bodyClass: "page-home", footer: false, current: "projects" });
 }
 
-// Hide what the sauce animation will reveal before first paint. If sauce.js
-// never runs, the page is shown as normal once it has loaded.
-const SAUCE_HEAD = `
-<script>
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    document.documentElement.classList.add("sauce-on");
-    addEventListener("load", function () { if (!window.__sauceRan) document.documentElement.classList.remove("sauce-on"); });
-  }
-</script>`;
-
 export function aboutPage({ config, aboutHtml }) {
-  const sauce = aboutHtml.includes('class="sauce"');
   return layout({
     config,
     root: "../",
     title: `${config.about.heading} | ${config.title}`,
     description: config.intro,
     body: aboutHtml,
-    head: `${MENU_FONTS}
-<link rel="stylesheet" href="../about.css">${sauce ? SAUCE_HEAD : ""}
-<script>
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    document.documentElement.classList.add("folder-on");
-    addEventListener("load", function () { if (!window.__folderRan) document.documentElement.classList.remove("folder-on"); });
-  }
-</script>`,
+    head: `<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Allura&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../about.css">
+<script>document.documentElement.classList.add("room-js");</script>`,
     scripts: `<script src="../talk.js"></script>
-<script src="../vendor/gsap.min.js"></script>
-<script src="../vendor/ScrollTrigger.min.js"></script>
-${sauce ? `<script src="../sauce.js"></script>\n` : ""}<script src="../about.js"></script>\n<script src="../ride.js"></script>`,
+<script src="../about.js"></script>
+<script type="module" src="../room3d.js"></script>`,
     bodyClass: "page-about",
     footer: false,
     current: "about",

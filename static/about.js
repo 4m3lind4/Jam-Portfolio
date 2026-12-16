@@ -1,151 +1,500 @@
-// About the Chef: the chef talks through her comments once the heading has
-// been squeezed out, then the résumé folder opens and, as you scroll, its
-// sheets slide out one by one onto a pile beside it.
+// About the Chef: the living room. The phone rings when you arrive; answer it
+// and Jam talks you through who she is, one line at a time, up close. Each
+// thing on the table opens in its own close-up, where the others are put
+// down on the table; "Back to room" stands the phone and pamphlet back up.
+// Ending the call sends Jam's car to the window to take you to the restaurant.
+//
+// A line of the call can play a recording instead of the typed babble: set
+// `audio` on that step in site.config.mjs (about.call.steps). The words then
+// appear in time with the recording.
 (function () {
-  var root = document.documentElement;
+  var room = document.querySelector(".room");
+  if (!room) return;
+  var reduced = window.JamTalk ? JamTalk.reduced : matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var stage = room.querySelector(".room-stage");
+  var phone = room.querySelector(".phone");
+  var card = room.querySelector(".card");
+  var bubbleTitle = room.querySelector(".ph-bubble-title");
+  var bubbleText = room.querySelector(".ph-bubble-text");
+  var pickup = room.querySelector(".ui-pickup");
+  var file = room.querySelector(".file");
+  var script = JSON.parse(room.getAttribute("data-script") || "[]");
+  var STEPS = script.length;
 
-  // ---- The speech bubble
-  var bubble = document.querySelector(".about-intro .bubble");
-  var talk = bubble && window.JamTalk && JamTalk.prepare(bubble, { pitch: 450, speed: 13 });
-  if (talk) {
+  var view = "room";
+  var step = 0; // 0: the incoming call; 1..STEPS: Jam speaking
+  var answered = false;
+
+  // ---- Fitting the 1512 x 982 stage to the window
+  var NARROW = matchMedia("(max-width: 820px), (max-aspect-ratio: 1/1)");
+  // Where to look on a narrow screen, in stage pixels.
+  var FOCUS = { room: 408, call: 342, transcript: 660, pamphlet: 756, file: 660, pickup: 1180 };
+  var pan = null; // a narrow screen's own pan of the room, by dragging
+  var layout = { s: 1, x: 0, y: 0 };
+  function fit() {
+    var w = room.clientWidth;
+    var h = room.clientHeight;
+    var s, x, y;
+    if (room.classList.contains("room-3d")) {
+      // The 3D room fills the window by itself; the panels on top are fitted
+      // whole, so nothing of them is ever cropped.
+      s = Math.min(w / 1512, h / 982);
+      x = (w - 1512 * s) / 2;
+      y = (h - 982 * s) / 2;
+    } else if (NARROW.matches) {
+      s = h / 982;
+      var fx = view === "room" && pan != null ? pan : FOCUS[view];
+      x = Math.min(0, Math.max(w - 1512 * s, w / 2 - fx * s));
+      y = 0;
+    } else {
+      var contain = Math.min(w / 1512, h / 982);
+      var cover = Math.max(w / 1512, h / 982);
+      // Fill the window, but never crop more than a sliver of the room.
+      s = Math.min(cover, contain * 1.08);
+      x = (w - 1512 * s) / 2;
+      y = (h - 982 * s) / 2;
+    }
+    layout = { s: s, x: x, y: y };
+    room.style.setProperty("--s", s.toFixed(4));
+    room.style.setProperty("--x", x.toFixed(1) + "px");
+    room.style.setProperty("--y", y.toFixed(1) + "px");
+    room.style.setProperty("--pz", Math.min(1, (h - 260) / 676, (w - 32) / 323).toFixed(3));
+    room.style.setProperty("--fz", Math.min(1, (w - 32) / 828).toFixed(3));
+  }
+  addEventListener("resize", fit);
+  fit();
+
+  // On a narrow screen the room is wider than the window: drag to look round.
+  (function () {
+    var start = null;
+    room.addEventListener("pointerdown", function (e) {
+      if (!NARROW.matches || view !== "room" || e.pointerType === "mouse") return;
+      var s = parseFloat(room.style.getPropertyValue("--s"));
+      start = { x: e.clientX, focus: pan != null ? pan : FOCUS.room, s: s, moved: false };
+    });
+    room.addEventListener("pointermove", function (e) {
+      if (!start) return;
+      var dx = e.clientX - start.x;
+      if (Math.abs(dx) > 6) start.moved = true;
+      pan = Math.max(0, Math.min(1512, start.focus - dx / start.s));
+      stage.style.transition = "none";
+      fit();
+    });
+    var end = function () {
+      if (!start) return;
+      stage.style.transition = "";
+      if (start.moved) room.addEventListener("click", function stop(e) { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true });
+      start = null;
+    };
+    room.addEventListener("pointerup", end);
+    room.addEventListener("pointercancel", end);
+  })();
+
+  // ---- Sounds, through the page's one sound switch (static/talk.js)
+  function ac() {
+    var c = window.JamTalk && JamTalk.audio();
+    return c && c.state === "running" ? c : null;
+  }
+
+  // An old-fashioned ring: two close tones, warbling, "brring-brring".
+  function ringOnce() {
+    var c = ac();
+    if (!c) return;
+    [0, 0.6].forEach(function (delay) {
+      var t = c.currentTime + delay;
+      var out = c.createGain();
+      out.gain.setValueAtTime(0.0001, t);
+      out.gain.exponentialRampToValueAtTime(0.07, t + 0.02);
+      out.gain.setValueAtTime(0.07, t + 0.38);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+      // The clapper: a 20 Hz tremolo.
+      var trem = c.createGain();
+      trem.gain.value = 0.55;
+      var lfo = c.createOscillator();
+      var depth = c.createGain();
+      lfo.frequency.value = 20;
+      depth.gain.value = 0.45;
+      lfo.connect(depth).connect(trem.gain);
+      trem.connect(out).connect(c.destination);
+      [440, 480].forEach(function (hz) {
+        var o = c.createOscillator();
+        o.type = "sine";
+        o.frequency.value = hz;
+        o.connect(trem);
+        o.start(t);
+        o.stop(t + 0.44);
+      });
+      lfo.start(t);
+      lfo.stop(t + 0.44);
+    });
+  }
+
+  var ringTimer = null;
+  function startRinging(times) {
+    if (answered) return;
+    stopRinging();
+    room.classList.add("is-ringing");
+    var left = times;
+    (function ring() {
+      if (left-- <= 0 || answered) return stopRinging();
+      ringOnce();
+      if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate([400, 200, 400]);
+      ringTimer = setTimeout(ring, 2200);
+    })();
+  }
+  function stopRinging() {
+    clearTimeout(ringTimer);
+    ringTimer = null;
+    room.classList.remove("is-ringing");
+  }
+
+  // A car horn: two detuned square waves through a boxy filter, "beep-beep".
+  function honk() {
+    room.dispatchEvent(new CustomEvent("room:honk"));
+    room.classList.remove("is-car-honk");
+    void room.offsetWidth;
+    room.classList.add("is-car-honk");
+    var c = ac();
+    if (!c) return;
+    [0, 0.2].forEach(function (delay) {
+      var t = c.currentTime + delay;
+      var out = c.createGain();
+      out.gain.setValueAtTime(0.0001, t);
+      out.gain.exponentialRampToValueAtTime(0.18, t + 0.015);
+      out.gain.setValueAtTime(0.18, t + 0.13);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+      var f = c.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.value = 1800;
+      f.connect(out).connect(c.destination);
+      [415, 523].forEach(function (hz) {
+        var o = c.createOscillator();
+        o.type = "square";
+        o.frequency.value = hz;
+        o.connect(f);
+        o.start(t);
+        o.stop(t + 0.18);
+      });
+    });
+  }
+
+  // ---- Jam talking: typed babble, or her recording when there is one
+  function esc(t) {
+    return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+  }
+  function paras(text) {
+    return String(text).split(/\n\s*\n/).map(function (p) { return "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>"; }).join("");
+  }
+  var voice = null;
+  var talk = null;
+  function hush() {
+    if (voice) { voice.pause(); voice = null; }
+    if (talk && !talk.done) talk.finish();
+    phone.classList.remove("is-talking");
+  }
+  document.addEventListener("jam:sound", function () {
+    if (voice && !JamTalk.isOn()) { voice.pause(); if (talk) talk.finish(); }
+  });
+
+  // say(el, text, opts): type `text` into `el`, with sound.
+  function say(el, text, opts) {
+    opts = opts || {};
+    el.innerHTML = "";
+    var box = document.createElement("div");
+    box.innerHTML = '<div class="talk-text">' + paras(text) + "</div>";
+    el.appendChild(box);
+    if (!window.JamTalk) return null;
+    return JamTalk.prepare(box, { pitch: opts.pitch || 450, speed: opts.speed || 14, silent: opts.silent, onDone: opts.onDone });
+  }
+
+  function speak(i) {
+    hush();
+    var line = script[i - 1];
+    bubbleTitle.textContent = line.heading;
+    var done = function () { phone.classList.remove("is-talking"); };
+    var useVoice = line.audio && window.JamTalk && JamTalk.isOn() && !reduced;
+    talk = say(bubbleText, line.bubble, { silent: useVoice, onDone: done });
+    if (!talk) return;
+    phone.classList.add("is-talking");
+    if (!useVoice) return talk.play();
+    var a = (voice = new Audio(line.audio));
+    var t = talk;
+    a.addEventListener("ended", function () { t.finish(); });
+    a.addEventListener("error", function () { if (voice === a) { voice = null; t.play(); } });
+    (function follow() {
+      if (voice !== a || t.done) return;
+      if (a.duration) t.seek(a.currentTime / a.duration);
+      requestAnimationFrame(follow);
+    })();
+    a.play().catch(function () { if (voice === a) { voice = null; t.play(); } });
+  }
+  bubbleText.parentNode.addEventListener("click", function () { if (talk && !voice) talk.finish(); });
+
+  // ---- The call: the companion card beside the phone, and the phone itself
+  var cardLabel = card.querySelector(".card-label");
+  var cardTitle = card.querySelector(".card-title");
+  var cardText = card.querySelector(".card-text");
+  var cardNext = card.querySelector(".card-next");
+  var cardSkip = card.querySelector(".card-skip");
+  var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+
+  function showStep(i) {
+    step = i;
+    if (i === 0) {
+      hush();
+      phone.classList.remove("is-speaking");
+      cardLabel.textContent = "Living room  /  Ringing";
+      cardTitle.textContent = room.getAttribute("data-incoming-title") || "Incoming call";
+      cardText.textContent = room.getAttribute("data-incoming-text") || "";
+      cardNext.hidden = false;
+      cardNext.textContent = "Answer call";
+      cardNext.setAttribute("data-go", "call:1");
+      cardSkip.hidden = true;
+      return;
+    }
+    if (!answered) {
+      answered = true;
+      stopRinging();
+      room.classList.add("is-answered");
+      room.querySelectorAll(".hit-state").forEach(function (s) { s.textContent = "talk to Jam"; });
+    }
+    var line = script[i - 1];
+    phone.classList.add("is-speaking");
+    cardLabel.textContent = "On the phone  /  " + pad(i) + " of " + pad(STEPS);
+    cardTitle.textContent = line.title;
+    cardText.textContent = line.card;
+    var last = i === STEPS;
+    cardNext.hidden = last;
+    cardSkip.hidden = last;
+    cardNext.textContent = "Next →";
+    cardNext.setAttribute("data-go", "call:" + (i + 1));
+    speak(i);
+  }
+
+  // ---- Jam's file
+  var tabs = file ? [].slice.call(file.querySelectorAll(".file-tab")) : [];
+  function openFile(open) {
+    if (file) file.classList.toggle("is-open", open);
+  }
+  function pickSheet(tab) {
+    tabs.forEach(function (t) {
+      var on = t === tab;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    });
+    file.querySelector(".file-paper").scrollTop = 0;
+  }
+  if (file) {
+    file.querySelector(".file-cover").addEventListener("click", function () {
+      openFile(true);
+      if (tabs[0]) tabs.filter(function (t) { return t.getAttribute("aria-selected") === "true"; })[0].focus();
+    });
+    tabs.forEach(function (t, i) {
+      t.tabIndex = i ? -1 : 0;
+      t.addEventListener("click", function () { openFile(true); pickSheet(t); });
+      t.addEventListener("keydown", function (e) {
+        var d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+        if (!d) return;
+        e.preventDefault();
+        var next = tabs[(i + d + tabs.length) % tabs.length];
+        pickSheet(next);
+        next.focus();
+      });
+    });
+  }
+
+  // ---- The pick-up: the car pulls up outside the window
+  var rideBubble = pickup.querySelector(".ride-bubble");
+  var rideLine = rideBubble.querySelector(".ride-line");
+  var yes = pickup.querySelector('[data-reply="yes"]');
+  var no = pickup.querySelector('[data-reply="no"]');
+  var refusals = JSON.parse(room.getAttribute("data-refusals") || "[]");
+  var first = { yes: yes.querySelector("span").textContent, no: no.querySelector("span").textContent, invite: rideLine.textContent };
+  var rideTimers = [];
+  var round = 0;
+  var leaving = false;
+  function later(fn, ms) { rideTimers.push(setTimeout(fn, reduced ? 0 : ms)); }
+  var rideTalk = null;
+  function jamSays(text, then) {
+    rideBubble.classList.add("is-on");
+    var t = (rideTalk = say(rideLine, text, { pitch: 450, speed: 13, onDone: then }));
+    if (t) t.play();
+    else if (then) then();
+  }
+  function resetRide() {
+    rideTimers.forEach(clearTimeout);
+    rideTimers = [];
+    if (rideTalk && !rideTalk.done) { var t = rideTalk; rideTalk = null; t.finish(); }
+    room.classList.remove("is-car-here", "is-car-leaving", "is-car-honk");
+    rideBubble.classList.remove("is-on");
+    pickup.classList.remove("is-asking", "is-replying");
+    round = 0;
+    yes.querySelector("span").textContent = first.yes;
+    no.querySelector("span").textContent = first.no;
+    no.hidden = false;
+    no.disabled = false;
+  }
+  function arrive() {
+    resetRide();
+    later(function () { room.classList.add("is-car-here"); }, 350);
+    later(honk, 1800);
+    later(function () {
+      jamSays(first.invite, function () { pickup.classList.add("is-asking"); });
+    }, 2300);
+  }
+  pickup.querySelector('[data-reply="open"]').addEventListener("click", function () {
+    pickup.classList.remove("is-asking");
+    pickup.classList.add("is-replying");
+    yes.focus();
+  });
+  pickup.querySelector(".ride-honk").addEventListener("click", honk);
+  rideBubble.addEventListener("click", function () { if (rideTalk) rideTalk.finish(); });
+
+  // Each "no" gets a cheekier answer and a new way to say no, until the only
+  // reply left is yes.
+  no.addEventListener("click", function () {
+    var r = refusals[round++];
+    if (!r || leaving) return;
+    no.disabled = true;
+    for (var k = 0; k < (r.honk || (round === 1 ? 1 : 0)); k++) later(honk, k * 480);
+    jamSays(r.answer, function () {
+      if (r.next) {
+        no.querySelector("span").textContent = r.next;
+        no.disabled = false;
+        no.focus();
+      } else {
+        no.hidden = true;
+        yes.querySelector("span").textContent = room.getAttribute("data-give-in");
+        yes.focus();
+      }
+    });
+  });
+  yes.addEventListener("click", function (e) {
+    e.preventDefault();
+    if (leaving) return;
+    leaving = true;
+    var href = yes.href;
+    pickup.classList.remove("is-replying");
+    jamSays(room.getAttribute("data-confirm"), function () {
+      later(honk, 300);
+      later(function () {
+        rideBubble.classList.remove("is-on");
+        room.classList.add("is-car-leaving");
+      }, 700);
+      later(function () { room.classList.add("is-leaving"); }, 1300);
+      later(function () { location.href = href; }, 2100);
+    });
+  });
+
+  // ---- Moving between the views
+  var HASH = { call: "#call", transcript: "#transcript", pamphlet: "#pamphlet", file: "#resume", pickup: "#pickup" };
+  var FOCUS_ON = {
+    call: function () { return cardTitle; },
+    transcript: function () { return room.querySelector("#transcript-title"); },
+    pamphlet: function () { return room.querySelector("#pamphlet-title"); },
+    file: function () { return file && (file.classList.contains("is-open") ? tabs[0] : file.querySelector(".file-cover")); },
+    pickup: function () { return pickup.querySelector(".btn-big--back"); },
+    room: function () { return room.querySelector(".hit--phone"); },
+  };
+
+  function go(target, how) {
+    how = how || {};
+    var parts = String(target).split(":");
+    var next = parts[0];
+    var was = view;
+    if (next === "call") {
+      var i = parts[1] != null ? +parts[1] : answered ? Math.max(step, 1) : 0;
+      i = Math.max(0, Math.min(STEPS, i));
+      if (was !== "call" || i !== step || parts[1] != null) showStep(i);
+    } else if (was === "call") {
+      hush();
+    }
+    if (next !== "pickup" && was === "pickup") resetRide();
+    if (next === "file" && how.openFile) openFile(true);
+    if (next !== "file" && was === "file") setTimeout(function () { if (view !== "file") openFile(false); }, 600);
+    view = next;
+    room.setAttribute("data-view", next);
+    if (next === "room") {
+      pan = null;
+      if (!answered) startRinging(how.first ? 10 : 3);
+    } else {
+      stopRinging();
+    }
+    if (next === "pickup" && was !== "pickup") arrive();
+    fit();
+    room.dispatchEvent(new CustomEvent("room:view", { detail: { view: next, was: was, step: step } }));
+    if (!how.keepHash) {
+      var h = HASH[next] || "";
+      if (location.hash !== h) history.replaceState(null, "", h || location.pathname + location.search);
+    }
+    if (how.focus) {
+      var el = FOCUS_ON[next] && FOCUS_ON[next]();
+      if (el) setTimeout(function () { el.focus({ preventScroll: true }); }, reduced ? 0 : 350);
+    }
+  }
+
+  // While it rings, the phone is answered with its green button, not by
+  // picking it up: tapping the phone itself just points at the button.
+  var hint = room.querySelector(".room-hint");
+  function nudge() {
+    if (!hint) return;
+    hint.classList.remove("is-nudged");
+    void hint.offsetWidth;
+    hint.classList.add("is-nudged");
+    room.dispatchEvent(new CustomEvent("room:nudge"));
+  }
+
+  room.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-go]");
+    if (!el || !room.contains(el)) return;
+    e.preventDefault();
+    if (el.matches(".hit--phone") && !answered && room.classList.contains("room-3d")) {
+      nudge();
+      var answer = room.querySelector(".ph-button--answer");
+      if (e.detail === 0 && answer) answer.focus({ preventScroll: true });
+      return;
+    }
+    go(el.getAttribute("data-go"), { focus: e.detail === 0 || el.matches(".pill, .card-next") });
+  });
+  addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && view !== "room" && !leaving) go("room", { focus: true });
+  });
+
+  function fromHash(how) {
+    var h = location.hash.slice(1);
+    var map = { call: "call", transcript: "transcript", pamphlet: "pamphlet", resume: "file", pickup: "pickup" };
+    if (map[h]) return go(map[h], Object.assign({ keepHash: true, openFile: h === "resume" }, how));
+    if (h === "about" || h === "") return go("room", how);
+  }
+  addEventListener("hashchange", function () { fromHash({ focus: true }); });
+
+  // For the 3D room (static/room3d.js).
+  window.JamRoom = {
+    go: go,
+    nudge: nudge,
+    fit: fit,
+    view: function () { return view; },
+    answered: function () { return answered; },
+    layout: function () { return layout; },
+  };
+
+  // Phones and small windows get a nudge towards a laptop, once a visit.
+  var tip = document.querySelector(".laptop-tip");
+  if (tip) {
     var seen = false;
-    var ready = !root.classList.contains("sauce-on");
-    var go = function () { if (seen && ready) talk.play(); };
-    var heard = function () { ready = true; go(); };
-    document.addEventListener("sauce:said", heard);
-    document.addEventListener("sauce:done", heard);
-    new IntersectionObserver(function (entries) {
-      if (entries[0].isIntersecting) { seen = true; go(); }
-    }, { threshold: 0.2 }).observe(bubble);
-    bubble.addEventListener("click", function (e) { if (!e.target.closest(".talk-sound")) talk.finish(); });
+    try { seen = sessionStorage.getItem("jam-laptop-tip") === "1"; } catch (e) {}
+    if (!seen && (NARROW.matches || matchMedia("(pointer: coarse)").matches)) {
+      tip.hidden = false;
+      var close = tip.querySelector("button");
+      close.focus({ preventScroll: true });
+      close.addEventListener("click", function () {
+        tip.hidden = true;
+        try { sessionStorage.setItem("jam-laptop-tip", "1"); } catch (e) {}
+      });
+    }
   }
 
-  // ---- The skip button: shown while the intro plays, gone once it's over.
-  var skipButton = document.querySelector(".skip-anim");
-  if (skipButton) {
-    var hideSkip = function () { skipButton.hidden = true; };
-    document.addEventListener("jam:skip", function () {
-      if (talk) talk.finish();
-      hideSkip();
-    });
-    // No skip needed once the chef has finished talking.
-    var checkDone = setInterval(function () {
-      if (!talk || talk.done) { clearInterval(checkDone); hideSkip(); }
-    }, 300);
-  }
-
-  // ---- The scroll hint: gone once you scroll, back at the top.
-  var hint = document.querySelector(".scroll-hint");
-  if (hint) {
-    var hintSync = function () { hint.classList.toggle("is-gone", scrollY > 40); };
-    addEventListener("scroll", hintSync, { passive: true });
-    hintSync();
-    hint.addEventListener("click", function () {
-      scrollBy({ top: innerHeight * 0.85, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-    });
-  }
-
-  // ---- The folder
-  window.__folderRan = true;
-  var folder = document.querySelector(".folder");
-  if (!folder || !root.classList.contains("folder-on")) return;
-  if (!window.gsap || !window.ScrollTrigger) {
-    root.classList.remove("folder-on");
-    return;
-  }
-  gsap.registerPlugin(ScrollTrigger);
-
-  var cover = folder.querySelector(".folder-cover");
-  var caseEl = folder.querySelector(".folder-case");
-  var tabs = gsap.utils.toArray(folder.querySelectorAll(".folder-tab"));
-  var sheets = gsap.utils.toArray(folder.querySelectorAll(".folder-sheet"));
-  var OPEN = 0.5, HOLD = 1, MOVE = 0.8;
-  // Each part draws with its own perspective rather than sharing one 3D
-  // scene, so z-index alone decides what's in front.
-  var DEPTH = 1600;
-  // How each sheet lands on the pile: a slight turn and nudge, so the four
-  // read as a hand-made stack rather than one block.
-  var LAND = [{ r: -3, x: 0, y: 6 }, { r: 2.2, x: 10, y: -4 }, { r: -1.4, x: -6, y: 2 }, { r: 1, x: 6, y: -2 }];
-  var current = -1;
-  var tl = null;
-  var st = null;
-  var starts = [];
-
-  function show(i) {
-    if (i === current) return;
-    current = i;
-    sheets.forEach(function (s, n) { s.classList.toggle("is-open", n === i); });
-    tabs.forEach(function (t, n) {
-      t.classList.toggle("is-open", n === i);
-      if (n === i) t.setAttribute("aria-current", "true");
-      else t.removeAttribute("aria-current");
-    });
-  }
-  // The lit tab follows what's on screen (the animation), not the scroll
-  // position, which runs ahead of it while the scrub catches up.
-  function sync() {
-    var t = tl.time();
-    var i = 0;
-    starts.forEach(function (s, n) { if (t >= s) i = n; });
-    show(i);
-  }
-
-  // The cover opens once and lies flat on the left, showing the four sheets
-  // tucked inside. Then, one per stretch of scroll, the top sheet slides out
-  // and lands on the open pink cover, so a pile grows there from one sheet to
-  // four and the newest one, on top, is the one to read. On narrow screens
-  // the cover can't lie flat beside the folder, so the pile builds on top of
-  // the folder itself.
-  // matchMedia rebuilds the timeline if the window crosses between the two.
-  gsap.matchMedia().add({ wide: "(min-width: 761px)", narrow: "(max-width: 760px)" }, function (mm) {
-    var wide = mm.conditions.wide;
-    current = -1;
-    starts = [];
-    gsap.set(cover, { transformPerspective: DEPTH, rotationY: 0, zIndex: 3 });
-    // In the folder, the first sheet is on top.
-    sheets.forEach(function (s, i) { gsap.set(s, { autoAlpha: 1, x: 0, y: 0, rotation: 0, zIndex: sheets.length - i }); });
-    sheets.forEach(function (s) { gsap.set(s.children, { opacity: 1 }); });
-    // Where the pile sits: centred on the open cover, which lies flat to the
-    // left of the folder, exactly one folder-width across.
-    var pileX = function (s) { return wide ? -caseEl.offsetWidth + (caseEl.offsetWidth - s.offsetWidth) / 2 - s.offsetLeft : 0; };
-
-    tl = gsap.timeline({ defaults: { ease: "power2.inOut" }, onUpdate: sync });
-    tl.fromTo(cover, { rotationY: 0 }, { rotationY: wide ? -180 : -168, duration: OPEN, immediateRender: false }, 0);
-    // Once the cover is past upright it's behind the pages, not over them.
-    tl.set(cover, { zIndex: 0 }, OPEN / 2);
-    // The folder slides right as it opens, so cover and folder are centred.
-    if (wide) tl.fromTo(caseEl, { xPercent: 0 }, { xPercent: 50, duration: OPEN, immediateRender: false }, 0);
-    sheets.forEach(function (s, i) {
-      var at = tl.duration();
-      var land = LAND[i % LAND.length];
-      starts.push(at + MOVE / 2);
-      // On top of the pile as soon as it lifts out, so it never slips under.
-      tl.set(s, { zIndex: 10 + i }, at);
-      tl.fromTo(s,
-        { x: 0, y: 0, rotation: 0 },
-        { x: function () { return pileX(s) + land.x; }, y: land.y, rotation: land.r, duration: MOVE, immediateRender: false },
-        at);
-      // A little lift on the way, like paper picked up and set down.
-      // The sheet it's landing on fades back, so only the top of the pile
-      // reads at full strength.
-      if (i > 0) tl.fromTo(sheets[i - 1].children, { opacity: 1 }, { opacity: 0.3, duration: MOVE * 0.6, ease: "none", immediateRender: false }, at + MOVE * 0.4);
-      tl.fromTo(s, { scale: 1 }, { keyframes: [{ scale: 1.03, duration: MOVE / 2, ease: "power1.out" }, { scale: 1, duration: MOVE / 2, ease: "power1.in" }], immediateRender: false }, at);
-      tl.fromTo(s, { boxShadow: "0 12px 20px rgba(71, 11, 35, 0.18)" }, { keyframes: [{ boxShadow: "0 30px 40px rgba(71, 11, 35, 0.3)", duration: MOVE / 2 }, { boxShadow: "0 6px 12px rgba(71, 11, 35, 0.16)", duration: MOVE / 2 }], immediateRender: false }, at);
-      tl.to({}, { duration: HOLD });
-    });
-
-    st = ScrollTrigger.create({ trigger: folder, start: "top top", end: "bottom bottom", scrub: 0.5, animation: tl, invalidateOnRefresh: true });
-    sync();
-  });
-
-  // A tab takes you to its part of the scroll. The scrub then moves the
-  // sheets in between in order, and always ends with that sheet on top of the
-  // pile, however quickly or often the tabs are clicked.
-  tabs.forEach(function (t, i) {
-    t.addEventListener("click", function (e) {
-      e.preventDefault();
-      var at = (starts[i] + MOVE / 2 + HOLD / 2) / tl.duration();
-      window.scrollTo({ top: st.start + at * (st.end - st.start), behavior: "instant" });
-    });
-  });
+  fromHash({ first: true });
+  requestAnimationFrame(function () { requestAnimationFrame(function () { room.classList.add("is-ready"); }); });
 })();
