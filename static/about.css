@@ -37,7 +37,8 @@
   font: 500 16px/1 Inter, sans-serif;
   text-decoration: none;
 }
-.page-about .site-header nav a[aria-current="page"] { font-weight: 700; }
+/* The page you are on, in Jam's pink. */
+.page-about .site-header nav a[aria-current="page"] { font-weight: 700; color: var(--jam-pink); }
 .page-about .site-header nav a:not([aria-current]):hover { color: var(--jam-pink); text-decoration: underline; text-underline-offset: 0.3em; }
 .page-about .site-header nav a:focus-visible { outline: 2px solid #f9cfdb; outline-offset: -6px; border-radius: 30px; }
 .page-about .talk-sound {
@@ -211,6 +212,13 @@
 .hit--phone { left: 215px; top: 295px; width: 326px; height: 569px; }
 .hit--pamphlet { left: 784px; top: 149px; width: 611px; height: 796px; }
 .hit--file { left: 548px; top: 669px; width: 228px; height: 130px; }
+.hit--car { left: 940px; top: 243px; width: 470px; height: 182px; }
+.hit--car:disabled { display: none; }
+/* Once the call is over, Jam's car waits outside the window. */
+.room.is-car-parked .ride-window { opacity: 1; }
+.room[data-view="room"]:has(.hit--car:is(:hover, :focus-visible)) .ride-car img {
+  filter: drop-shadow(2.75px 0 0 #ffc2d6) drop-shadow(-2.75px 0 0 #ffc2d6) drop-shadow(0 2.75px 0 #ffc2d6) drop-shadow(0 -2.75px 0 #ffc2d6) drop-shadow(0 0 2px #330d1b);
+}
 
 /* Small dark pills (Figma: Answer the call, Phone, ← Back to room). */
 .chip, .pill, .nav-pill {
@@ -228,22 +236,35 @@
 @keyframes nudge { 0%, 40%, 100% { transform: none; } 10%, 30% { transform: translateY(-3px); } 20% { transform: translateY(1px); } }
 .nav-pill--back { left: 0; right: 0; top: 879px; width: max-content; margin: 0 auto; }
 .nav-pill--pdf { left: 0; right: 0; top: 640px; width: max-content; margin: 0 auto; }
-.table-pills { position: absolute; inset: 0; pointer-events: none; }
-.table-pills .pill { position: absolute; top: 843px; pointer-events: auto; }
 
-/* ---------- Glass panels (Figma: Call companion, Transcript glass) ---------- */
-.glass {
+/* ---------- Text on the gradient (Figma: Phone · Close-up, Frame 10) ----------
+   No box: the words sit straight on the room, over a gradient that darkens
+   towards the floor (Figma: Rectangle 12, #33212d from clear to solid). */
+.say {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
   color: #fff4ef;
+  text-shadow: 0 1px 18px #33212d99;
 }
-.glass h2, .glass p { margin: 0; }
-.glass-label { font: 700 13px/1.4 Inter, sans-serif; color: #f5c1d3; text-transform: uppercase; white-space: pre; }
-.glass-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.say h2, .say p { margin: 0; }
+.say-label { font: 700 19.588px/1.4 Inter, sans-serif; color: #f5c1d3; text-transform: uppercase; white-space: pre; }
+.say-buttons { display: flex; flex-wrap: nowrap; gap: 15.068px; text-shadow: none; }
+.say .gbtn { padding: 16.575px 27.122px; border-width: 1.507px; border-radius: 45.204px; font: 600 22.602px/1.4 Inter, sans-serif; white-space: nowrap; }
+.say-link { color: #f9cfdb; font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+.room a.say-link:hover { color: #fff; }
+
+.room-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s;
+  background: linear-gradient(180deg, #33212d00 30.4%, #33212d 100.8%);
+}
+.room:is([data-view="call"], [data-view="transcript"]) .room-scrim { opacity: 1; }
+.room[data-view="transcript"] .room-scrim { background: linear-gradient(180deg, #33212d99, #33212d 85%); }
 .gbtn {
   padding: 11px 18px;
   border: 1px solid #f6c8d891;
@@ -257,25 +278,15 @@
 .gbtn--primary:hover { background: #fff; }
 .gbtn[hidden] { display: none; }
 
-.card { left: 691px; top: 294px; width: 542px; padding: 36px; gap: 16px; border-radius: 26px; }
-.card-title { font: 700 43px/1.4 Inter, sans-serif; color: #fff2ee; width: 470px; outline: none; }
-.card-text { font: 400 18px/1.4 Inter, sans-serif; color: #fbe8e7; width: 430px; }
+.card { left: 637px; top: 348px; width: 708.19px; gap: 24.109px; }
+.card-title { font: 700 64.792px/1.4 Inter, sans-serif; color: #fff2ee; outline: none; }
+.card-text { font: 400 27.122px/1.4 Inter, sans-serif; color: #fbe8e7; width: 647.919px; }
 
-.transcript {
-  left: 326px;
-  top: 109px;
-  width: 860px;
-  height: 525px;
-  padding: 29px;
-  gap: 9px;
-  border-radius: 28px;
-  box-shadow: 0 12px 30px #1a081266;
-}
-.transcript .glass-label { color: #f7bdd1; }
-.transcript h2 { font: 700 40px/normal Inter, sans-serif; color: #fff3ee; outline: none; }
-.transcript-text { flex: 1; min-height: 0; overflow: auto; width: 802px; font: 400 17px/23px Inter, sans-serif; color: #fff4ef; scrollbar-width: thin; scrollbar-color: #f7bdd177 transparent; }
-.transcript-text p { margin: 0 0 9px; }
-.transcript-text strong { font-weight: 700; }
+.transcript { left: 326px; top: 104px; width: 860px; gap: 14px; }
+.transcript h2 { font: 700 52px/1.25 Inter, sans-serif; color: #fff2ee; outline: none; }
+.transcript-text { max-height: 590px; overflow: auto; font: 400 20px/1.45 Inter, sans-serif; color: #fbe8e7; scrollbar-width: thin; scrollbar-color: #f7bdd177 transparent; }
+.transcript-text p { margin: 0 0 12px; }
+.transcript-text strong { font-weight: 700; color: #fff2ee; }
 
 /* ---------- The phone, up close (Figma: Phone · Incoming call / Jam is speaking) ---------- */
 .phone {
@@ -374,17 +385,75 @@
 .ph-bubble-text p + p { margin-top: 18.776px; }
 
 /* ---------- The pamphlet, open ---------- */
-.scene-heading { left: 0; right: 0; top: 90px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-weight: 700; }
+.scene-heading { left: 0; right: 0; top: 92px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 700; }
 .scene-heading p { margin: 0; font-size: 13px; color: #f9cfdb; text-transform: uppercase; white-space: pre; }
-.scene-heading h2 { margin: 0; font-size: 42px; line-height: normal; color: #fff4ee; outline: none; }
-.pamphlet-open { left: 439.76px; top: 166.2px; width: 633px; height: 563px; transform: scale(0.92); transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.room[data-view="pamphlet"] .pamphlet-open { transform: none; }
-.pamphlet-open img { display: block; width: 633px; height: 563px; }
-.dish { position: absolute; left: 40.53px; top: 229.1px; width: 163.5px; height: 271px; padding: 0; border: 0; border-radius: 18px; background: transparent; }
-.dish::after { content: ""; position: absolute; inset: -4px; border: 3px solid #f6b3c9; border-radius: 22px; opacity: 0; transition: opacity 0.2s; animation: dish 2.4s 1.2s 2; }
-.dish:hover::after, .dish:focus-visible::after { opacity: 1; animation: none; }
-.dish:focus-visible { outline: none; }
-@keyframes dish { 50% { opacity: 0.8; } }
+.scene-heading h2 { margin: 0; font-size: 34px; line-height: normal; color: #fff4ee; outline: none; }
+/* Jam's pamphlet (Figma: Open three-panel pamphlet, 575.6 x 505.4), held up
+   close at 1.35x so it reads properly. */
+.pamphlet-open {
+  left: 367.47px;
+  top: 158px;
+  width: 575.6px;
+  height: 505.4px;
+  display: flex;
+  gap: 1.58px;
+  overflow: hidden;
+  border-radius: 7.11px;
+  background: #401226;
+  box-shadow: 0 12.64px 28.44px #1f0d146b;
+  color: #4e0223;
+  --logo-pink: #ef1c66; /* the pink of Jam's logo */
+  transform-origin: 0 0;
+  transform: scale(1.25);
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.room[data-view="pamphlet"] .pamphlet-open { transform: scale(1.35); }
+.pamphlet-open p { margin: 0; }
+.pp-page { position: relative; flex: none; box-sizing: border-box; width: 190.813px; height: 505.398px; overflow: hidden; }
+.pp-page > * { position: absolute; }
+.pp-page--one { background: #f7f5e8; border: 4.835px solid #4e0223; }
+.pp-page--two { background: #f9f7ea; border-top: 4.835px solid #4e0223; border-bottom: 4.835px solid #4e0223; }
+.pp-page--three { background: #4e0223; border: 4.835px solid #4e0223; }
+.pp-band { left: -4.83px; top: -4.83px; box-sizing: border-box; width: 190.813px; height: 93.795px; background: #4e0223; border: 4.835px solid #560727; }
+.pp-stripe { background: #f9f7ea; opacity: 0.8; }
+.pp-deliver { left: 17.08px; top: 104.11px; width: 147.09px; display: flex; flex-direction: column; align-items: center; gap: 3.223px; text-align: center; font-family: Margarine, cursive; font-weight: 400; }
+.pp-hungry { font-size: 24.983px; line-height: normal; letter-spacing: -1.2492px; }
+.pp-promo { position: relative; width: 133.763px; height: 239.48px; }
+.pp-promo > * { position: absolute; }
+.pp-scooter { left: 0; top: 142.14px; width: 133.763px; height: 97.341px; object-fit: cover; }
+.pp-bubble { left: 9.99px; top: 0; box-sizing: border-box; width: 111.2px; height: 138.92px; border: 0.967px solid #4e0223; border-radius: 48.348px; background: #ffffffcc; }
+.pp-bubble-text { left: 12.25px; top: 20.63px; width: 107.01px; font-size: 18.176px; line-height: normal; letter-spacing: -0.9088px; }
+.pp-bubble-text em { font-style: normal; color: #ff0065; }
+.pp-tail { left: 66.24px; top: 130.06px; width: 24.4964px; height: 24.1741px; }
+.pp-tap { width: 75.423px; font-size: 12.82px; line-height: normal; letter-spacing: -0.641px; }
+.pp-script { font: 400 16.78px/normal "Cedarville Cursive", cursive; color: #560727; white-space: nowrap; transform: translateY(-100%); }
+.pp-script--other { left: 15.47px; top: 31.36px; }
+.pp-script--jam { left: 75.42px; top: 78px; }
+.pp-script--popular { left: 1.61px; top: 117.09px; }
+.pp-sheet { left: -4.835px; top: 12.89px; width: 190.814px; height: 487.67px; }
+.pp-logo { left: 72.84px; top: 20.95px; width: 35.455px; height: 35.455px; object-fit: cover; }
+.pp-contact { left: 0; top: 406.77px; box-sizing: border-box; width: 190.813px; height: 93.795px; padding-top: 1.93px; display: flex; flex-direction: column; align-items: center; background: #4e0223; color: #f9f7ea; font: 400 12.279px/normal Margarine, cursive; letter-spacing: -0.6139px; }
+.pp-contact a { color: inherit; text-decoration: underline; text-underline-offset: 1px; }
+.pp-contact a:hover { color: #ffb3cf; }
+/* The dishes: each opens its project. Hovered, its name turns bold in the
+   logo's pink. */
+.pp-dishes { display: flex; flex-direction: column; align-items: center; }
+.pp-dishes--popular { left: 13.86px; top: 124.42px; width: 153.424px; gap: 7px; }
+.pp-dishes--other { left: 15.47px; top: 34px; width: 150px; height: 366px; justify-content: space-evenly; }
+.dish { display: flex; flex-direction: column; align-items: center; width: 100%; color: inherit; text-decoration: none; border-radius: 6px; }
+.dish > span { display: flex; }
+.dish-pic img { display: block; width: auto; height: auto; max-width: 92px; max-height: 101.357px; border-radius: 5.397px; }
+.dish-pic--cover img { width: 130px; height: 98px; max-width: none; max-height: none; object-fit: cover; }
+.dish-head { align-self: stretch; align-items: center; gap: 2.2px; margin-top: 4px; }
+.dish-icon { height: 15px; width: auto; border-radius: 2.131px; }
+.dish-title { font: 500 11.365px/normal Outfit, sans-serif; color: #560727; transition: color 0.15s; }
+.dish:is(:hover, :focus-visible) .dish-title { font-weight: 700; color: var(--logo-pink); }
+.dish:focus-visible { outline: 1.5px solid var(--logo-pink); outline-offset: 3px; }
+.dish-tags { align-self: stretch; flex-wrap: wrap; gap: 1.35px; margin-top: 4px; }
+.tag { padding: 2.75px 5.5px; border-radius: 14px; color: #f9f7ea; font: 200 6.25px/5.5px Outfit, sans-serif; letter-spacing: -0.125px; white-space: nowrap; }
+.tag--light { color: #4e0223; }
+.dish-blurb { align-self: stretch; margin-top: 5px; font: 200 11.2px/normal Outfit, sans-serif; letter-spacing: -0.224px; color: #4e0223; text-align: left; }
+.ui-pamphlet .nav-pill--back { top: 910px; }
 
 /* ---------- Jam's file (Figma: Résumé artwork · Experience, Cover) ---------- */
 .file { left: 342px; top: 160px; width: 828px; height: 466px; }
@@ -442,6 +511,19 @@
 .file.is-open .file-cover { transform: perspective(1400px) translateX(-195px) rotateY(-90deg); opacity: 0; pointer-events: none; }
 .file.is-open .file-open { opacity: 1; transform: none; }
 .file.is-open .file-tabs { left: 795px; }
+/* Turning through the sections: each sheet slides in like a fresh page. */
+.file-sheet:not([hidden]) { animation: sheet-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes sheet-in { from { opacity: 0; transform: translateX(16px); } }
+
+/* In the 3D room the file in your hands is closed with its cover on the
+   right, as on the table: the cover turns over on its spine like a book,
+   showing its pink inside, and the tabs stay at the edge. */
+.room-3d .file-cover { left: 398.5px; width: 398.5px; transform-style: preserve-3d; backface-visibility: hidden; transform: perspective(1400px) rotateY(0); transition: transform 0.6s cubic-bezier(0.45, 0, 0.25, 1); }
+.room-3d .file-cover > * { backface-visibility: hidden; }
+.room-3d .file-cover::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: 3.5px solid transparent; border-radius: 13px; background: linear-gradient(#f6cbd9, #efb6c8) padding-box, linear-gradient(#f1bccf, #edabbf 50%, #d78fa8) border-box; transform: rotateY(180deg); backface-visibility: hidden; }
+.room-3d .file.is-open .file-cover { transform: perspective(1400px) rotateY(-180deg); opacity: 1; }
+.room-3d .file-open { opacity: 1; transform: none; clip-path: inset(0 0 0 389px); transition: none; }
+.room-3d .file-tabs, .room-3d .file.is-open .file-tabs { left: 795px; transition: none; }
 
 /* ---------- The restaurant pick-up ---------- */
 .ride-bubble { left: 952px; bottom: 760px; width: 428px; min-height: 79px; padding: 16px 20px 16px 19px; border-radius: 21px; background: #fff2f5; color: #45182c; font: 700 20px/normal Inter, sans-serif; opacity: 0; transform: scale(0.7); transform-origin: 30% 100%; transition: opacity 0.3s, transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
@@ -514,13 +596,16 @@
   .room:not([data-view="room"]) .room-ui > div > * { position: relative; left: auto; right: auto; top: auto; bottom: auto; margin: 0 auto 16px; }
   .ui-call, .ui-transcript, .ui-pamphlet, .ui-file, .ui-pickup { display: flex; flex-direction: column; align-items: center; }
   .room:not([data-view="room"]) .room-ui > div > .phone { position: relative; flex: none; zoom: var(--pz, 0.8); }
-  .card { width: min(542px, 100%); padding: 22px; gap: 10px; border-radius: 20px; }
-  .card-title { width: auto; font-size: 28px; }
-  .card-text { width: auto; font-size: 16px; }
-  .transcript { width: min(860px, 100%); height: auto; padding: 20px; }
-  .transcript h2 { font-size: 28px; }
-  .transcript-text { width: auto; font-size: 16px; }
-  .table-pills { display: none; }
+  .say { width: min(708px, 100%); gap: 12px; }
+  .say-label { font-size: 14px; }
+  .say-buttons { flex-wrap: wrap; gap: 10px; }
+  .say .gbtn { padding: 11px 18px; font-size: 16px; }
+  .card-title { font-size: 34px; }
+  .card-text { width: auto; font-size: 18px; }
+  .transcript h2 { font-size: 30px; }
+  .transcript-text { max-height: none; font-size: 17px; }
+  .room-scrim { background: linear-gradient(#33212d99, #33212d) !important; }
+  .room:not([data-view="room"]) .room-ui .pamphlet-open { transform: none; }
   .scene-heading h2 { font-size: 28px; }
   .room:not([data-view="room"]) .room-ui .pamphlet-open { zoom: var(--fz, 0.55); }
   .file { zoom: var(--fz, 0.55); flex: none; }
@@ -543,13 +628,6 @@
   .room *, .room *::before, .room *::after { animation: none !important; transition-duration: 0.01s !important; transition-delay: 0s !important; }
 }
 .card-skip span { margin-right: 4px; }
-/* Three buttons are a touch wider than the Figma card: let it grow to fit. */
-.card { width: auto; min-width: 542px; }
-.card .glass-buttons { flex-wrap: nowrap; }
-@media (max-width: 820px), (max-aspect-ratio: 1/1) {
-  .card { width: min(542px, 100%); min-width: 0; }
-  .card .glass-buttons { flex-wrap: wrap; }
-}
 /* The flat phone's export keeps only its screen: give it back its rose-gold
    edge and a shadow on the table. */
 .item--phone .pose-down { filter: drop-shadow(0 0 1.2px #f6c9d6) drop-shadow(-1px 4px 0 #efb3c5) drop-shadow(0 7px 6px #2a141c59); }
@@ -568,7 +646,7 @@
 /* ---------- "Answer the call": a hint, not a button ---------- */
 .room-hint {
   position: absolute;
-  z-index: 3;
+  z-index: 4;
   left: 0;
   right: 0;
   top: max(104px, 11vh);
@@ -582,7 +660,9 @@
   animation: hint 2.2s ease-in-out infinite;
 }
 .room-hint span { display: block; margin-top: 4px; font-size: 0.62em; font-weight: 500; color: #f9cfdb; }
-.room:not([data-view="room"]) .room-hint, .room.is-answered .room-hint { opacity: 0; animation: none; }
+.room:not([data-view="room"]) .room-hint,
+.room:is(.is-answered, .is-car-parked) .room-hint--ringing,
+.room:not(.is-car-parked) .room-hint--parked { opacity: 0; animation: none; }
 .room-hint.is-nudged { animation: hint-nudge 0.5s; }
 @keyframes hint { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
 @keyframes hint-nudge { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
@@ -619,7 +699,7 @@
    open file and the open pamphlet are the same HTML as before, pinned onto
    their 3D objects every frame (.room-map). */
 .room-3d { background: #2b1a22; }
-.room-3d .room-stage { display: none; }
+.room-3d .room-stage, .room-3d .room-scrim { display: none; }
 .room-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
 .room-3d.is-pointing .room-canvas { cursor: url("about/spoon-tap.png") 4 4, pointer; }
 .room-map { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
@@ -638,17 +718,18 @@
 .room-map > .is-shown { opacity: 1; visibility: visible; transition: opacity 0.35s, visibility 0s; }
 .room-map > .is-shown :is(button, a) { pointer-events: auto; }
 .room-map .phone { box-shadow: none; }
-.room-map .pamphlet-open { transform: none; }
+.room-map .pamphlet-open { transform: none; box-shadow: none; }
 /* The answer button is small on the table: give it a generous hit area. */
 .room-map .ph-button--answer::after { content: ""; position: absolute; inset: -34px; border-radius: 50%; }
-.room-3d .room-ui { z-index: 2; }
+.room-hands { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 2; pointer-events: none; }
+.room-3d .room-ui { z-index: 3; }
 /* The phone is picked up first; the call's panel follows once it's in hand. */
 .room-3d[data-view="call"] .ui-call { transition: opacity 0.5s 0.95s, visibility 0s; }
 .room-3d .ui-file .nav-pill--back, .room-3d .ui-pamphlet .nav-pill--back { transition: none; }
 /* The hit areas stay for keyboards, but the 3D objects take the pointer. */
 .room-3d .ui-room .hit { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.room-labels { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.room-labels { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .label3d {
   position: absolute;
   left: 0;

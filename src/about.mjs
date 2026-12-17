@@ -1,9 +1,10 @@
 // "About the Chef": a living room, after the Figma file "Phone" (canvas
-// Portfolio). The phone on the stand is ringing: answer it and Jam talks you
-// through who she is, line by line, up close. Her pamphlet (the projects) and
-// her file (the résumé, from the Résumé table in Notion) sit beside it, and
-// each opens in its own close-up. Ending the call sends a car to pick you up
-// for the restaurant.
+// Portfolio). The phone on the stand is ringing: pick it up, answer it with
+// the green button, and Jam talks you through who she is, line by line, up
+// close. Her pamphlet (the projects) and her file (the résumé, from the Résumé
+// table in Notion) sit beside it, and each opens in its own close-up. At the
+// end of the call her car parks outside: hop in for the restaurant, or order
+// a project straight off the pamphlet.
 //
 // Everything is laid out on a 1512 x 982 stage, the size of the Figma frames,
 // and every position below is in that frame's pixels. static/about.js scales
@@ -38,6 +39,13 @@ function leadIn(text, title) {
   }
   return esc(t);
 }
+// "[my resume](go:file)" in a transcript line becomes a link to that view.
+const GO = { file: "#resume", pamphlet: "#pamphlet", pickup: "#pickup", call: "#call", room: "#about" };
+function links(html) {
+  return html.replace(/\[([^\]]+)\]\(go:(\w+)\)/g, (m, text, view) =>
+    GO[view] ? `<a class="say-link" href="${GO[view]}" data-go="${view}">${text}</a>` : text);
+}
+const plain = (text) => String(text || "").replace(/\[([^\]]+)\]\(go:\w+\)/g, "$1");
 const paragraphs = (html) => html.split(/\n\s*\n/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 
 // The two phone screens: the incoming call, and Jam speaking.
@@ -85,7 +93,87 @@ function phoneScreen(config, root, call) {
   </div>`;
 }
 
-export async function buildAbout(config, { rows }, asset, root = "") {
+// ---- Jam's pamphlet (Figma: "Open three-panel pamphlet"), 575.6 x 505.4 px:
+// a delivery panel, "Other projects" with her details, and "Popular
+// projects" under her logo. The dishes are the projects on Notion, in the
+// config's order. room3d.js also paints this same markup onto the 3D one.
+const TAG = {
+  "UI DESIGN": "#560727",
+  "INFORMATION ARCHITECTURE": "#970000",
+  "UX RESEARCH": "#ff0065",
+  PROTOTYPING: "#8ea3af",
+  FRONTEND: "#c6e2ff",
+};
+const PAMPH = "about/room/pamphlet/";
+function pamphlet(config, p, projects, root) {
+  const bySlug = new Map(projects.map((x) => [x.slug, x]));
+  const dishes = (p.dishes || [])
+    .map((d) => ({ d, project: bySlug.get(d.slug) }))
+    .filter((x) => x.project)
+    .map(({ d, project }) => {
+      const cover = project.cover && !/\.(mp4|webm|mov)$/i.test(project.cover) ? `${root}${project.cover}` : "";
+      const img = d.image ? `${root}${PAMPH}${d.image}` : cover;
+      const tags = (d.tags || project.tools.map((t) => t.toUpperCase()))
+        .map((t) => `<span class="tag${t === "FRONTEND" ? " tag--light" : ""}" style="background:${TAG[t] || "#560727"}">${esc(t)}</span>`)
+        .join("");
+      return `<a class="dish dish--${esc(project.slug)}" href="${root}projects/${esc(project.slug)}/">
+          ${img ? `<span class="dish-pic${d.image ? "" : " dish-pic--cover"}"><img src="${esc(img)}" alt=""></span>` : ""}
+          <span class="dish-head">${d.icon ? `<img class="dish-icon" src="${root}${PAMPH}${esc(d.icon)}" alt="">` : ""}<span class="dish-title">${esc(project.title)}</span></span>
+          <span class="dish-tags">${tags}</span>
+          <span class="dish-blurb">${esc(d.blurb || project.summary)}</span>
+        </a>`;
+    });
+  const popular = dishes.slice(0, 2).join("\n        ");
+  const others = dishes.slice(2).join("\n        ");
+  const stripes = (top, h) =>
+    [[-4.84, 14.504], [26.11, 14.827], [54.15, 14.827], [82.84, 14.182], [113.46, 14.504], [141.5, 14.504], [171.47, 14.504]]
+      .map(([x, w]) => `<span class="pp-stripe" style="left:${x}px;top:${top}px;width:${w}px;height:${h}px"></span>`)
+      .join("");
+  const c = p.contact || {};
+  const { links } = config;
+  const contact = [
+    c.city && `<span>${esc(c.city)}</span>`,
+    c.phone && `<a href="tel:+61${esc(c.phone.replace(/\s/g, "").replace(/^0/, ""))}">ph: ${esc(c.phone)}</a>`,
+    links.email && `<a href="mailto:${esc(links.email)}">Email: ${esc(links.email)}</a>`,
+    links.linkedin && `<a href="${esc(links.linkedin)}" target="_blank" rel="noopener">LinkedIn</a>`,
+    links.github && `<a href="${esc(links.github)}" target="_blank" rel="noopener">GitHub</a>`,
+  ].filter(Boolean).join("");
+  return `<div class="pamphlet-open" role="group" aria-label="${esc(config.name)}'s project pamphlet">
+      <div class="pp-page pp-page--one">
+        <div class="pp-deliver">
+          <p class="pp-hungry">Feeling EXTRA<br>Hungry?</p>
+          <div class="pp-promo">
+            <img class="pp-scooter" src="${root}${PAMPH}scooter.png" alt="">
+            <span class="pp-bubble"></span>
+            <p class="pp-bubble-text">Don’t worry we have <em>Instant delivery</em> !</p>
+            <img class="pp-tail" src="${root}${PAMPH}bubble-tail.svg" alt="">
+          </div>
+          <p class="pp-tap">Tap on the dish to obtain your meal</p>
+        </div>
+        <span class="pp-band"></span>
+        ${stripes(-23.95, 106.688)}
+      </div>
+      <div class="pp-page pp-page--two">
+        <p class="pp-script pp-script--other">Other projects</p>
+        <div class="pp-dishes pp-dishes--other">
+        ${others}
+        </div>
+        <div class="pp-contact">${contact}</div>
+      </div>
+      <div class="pp-page pp-page--three">
+        ${stripes(-4.94, 505.398)}
+        <img class="pp-sheet" src="${root}${PAMPH}panel-three.svg" alt="">
+        <img class="pp-logo" src="${root}${PAMPH}jam-logo.png" alt="">
+        <p class="pp-script pp-script--jam">Jam</p>
+        <p class="pp-script pp-script--popular">Popular projects</p>
+        <div class="pp-dishes pp-dishes--popular">
+        ${popular}
+        </div>
+      </div>
+    </div>`;
+}
+
+export async function buildAbout(config, { rows, projects = [] }, asset, root = "") {
   const a = config.about;
   const r = a.ride;
   const call = { name: "Jam", ...a.call };
@@ -116,28 +204,23 @@ export async function buildAbout(config, { rows }, asset, root = "") {
 
   // Every line of the call, for the transcript.
   const transcript = steps
-    .map((s) => `<div class="transcript-line">${paragraphs(leadIn(s.transcript || s.bubble, s.title))}</div>`)
+    .map((s) => `<div class="transcript-line">${paragraphs(links(leadIn(s.transcript || s.bubble, s.title)))}</div>`)
     .join("");
 
-  // The pills under the table in the transcript view.
-  const tablePills = `<div class="table-pills" role="group" aria-label="On the table">
-      <button class="pill" type="button" data-go="call" style="left:467.5px">Phone</button>
-      <button class="pill" type="button" data-go="file" style="left:591.5px">Jam’s file</button>
-      <button class="pill" type="button" data-go="pamphlet" style="left:726.5px">Pamphlet</button>
-    </div>`;
+  const pamphletHtml = pamphlet(config, a.pamphlet || {}, projects, root);
 
   // What the page script needs: the script of the call.
   const script = steps.map((s, i) => ({
     title: s.title,
     heading: s.heading || `${call.name} · ${i + 1} of ${n}`,
     card: s.card,
-    bubble: s.bubble,
+    bubble: plain(s.bubble),
     audio: s.audio ? root + s.audio : "",
   }));
 
   return `<section class="room" id="about" data-view="transcript" aria-labelledby="room-title"
   data-script="${esc(JSON.stringify(script))}"
-  data-refusals="${esc(JSON.stringify(r.refusals))}" data-give-in="${esc(r.giveIn)}" data-confirm="${esc(r.confirm || "Perfect. See you at the restaurant!")}" data-incoming-title="${esc(call.incoming?.title || "Incoming call")}" data-incoming-text="${esc(call.incoming?.text || "")}" data-home="${root}#welcome">
+  data-refusals="${esc(JSON.stringify(r.refusals))}" data-give-in="${esc(r.giveIn)}" data-confirm="${esc(r.confirm || "Perfect. See you at the restaurant!")}" data-incoming-label="${esc(call.incoming?.label || "Ringing")}" data-incoming-title="${esc(call.incoming?.title || "Incoming call")}" data-incoming-text="${esc(call.incoming?.text || "")}" data-home="${root}#welcome">
   <h1 class="visually-hidden" id="room-title">${esc(a.heading)}</h1>
 
   <div class="room-stage" aria-hidden="true">
@@ -183,16 +266,17 @@ export async function buildAbout(config, { rows }, asset, root = "") {
       </button>
       <button class="hit hit--pamphlet" type="button" data-go="pamphlet" data-item="pamphlet"><span class="visually-hidden">Pamphlet: Jam's projects</span></button>
       <button class="hit hit--file" type="button" data-go="file" data-item="file"><span class="visually-hidden">Resume: Jam's file</span></button>
+      <button class="hit hit--car" type="button" data-go="pickup" data-item="car"><span class="visually-hidden">Jam's car outside: a lift to the restaurant</span></button>
     </div>
 
     <!-- The phone, up close. -->
     <div class="ui-call" role="region" aria-label="Phone call">
       ${phoneScreen(config, root, call)}
-      <div class="glass card">
-        <p class="glass-label card-label"></p>
+      <div class="say card">
+        <p class="say-label card-label"></p>
         <h2 class="card-title" tabindex="-1"></h2>
         <p class="card-text"></p>
-        <div class="glass-buttons">
+        <div class="say-buttons">
           <button class="gbtn gbtn--primary card-next" type="button"></button>
           <button class="gbtn" type="button" data-go="room">Back to room</button>
           <button class="gbtn card-skip" type="button" data-go="transcript"><span aria-hidden="true">⏭️</span> Skip to transcript</button>
@@ -202,16 +286,15 @@ export async function buildAbout(config, { rows }, asset, root = "") {
 
     <!-- The whole call, to read. -->
     <div class="ui-transcript" role="region" aria-labelledby="transcript-title">
-      <div class="glass transcript">
-        <p class="glass-label">Living room&nbsp;&nbsp;/&nbsp;&nbsp;Read at your own pace</p>
+      <div class="say transcript">
+        <p class="say-label">Living room&nbsp;&nbsp;/&nbsp;&nbsp;Read at your own pace</p>
         <h2 id="transcript-title" tabindex="-1">${esc(call.name)}’s call transcript</h2>
         <div class="transcript-text">${transcript}</div>
-        <div class="glass-buttons">
-          <button class="gbtn gbtn--primary" type="button" data-go="pickup">Go to restaurant pick-up →</button>
-          <button class="gbtn" type="button" data-go="call:1">Back to call</button>
+        <div class="say-buttons">
+          <button class="gbtn gbtn--primary" type="button" data-go="call:1">Back to call</button>
+          <button class="gbtn" type="button" data-go="room">Back to room</button>
         </div>
       </div>
-      ${tablePills}
     </div>
 
     <!-- The pamphlet, open. -->
@@ -220,10 +303,7 @@ export async function buildAbout(config, { rows }, asset, root = "") {
         <p>Living room&nbsp;&nbsp;/&nbsp;&nbsp;Pamphlet</p>
         <h2 id="pamphlet-title" tabindex="-1">${esc(call.name)}’s project pamphlet</h2>
       </div>
-      <div class="pamphlet-open">
-        <img src="${root}${ROOM}pamphlet-open.webp" alt="${esc(config.name)}'s project pamphlet: Feeling extra hungry? Don't worry, we do delivery. Popular projects inside." width="633" height="563">
-        <button class="dish" type="button" data-go="pickup"><span class="visually-hidden">Tap the delivery dish: get a lift to the restaurant and see the projects</span></button>
-      </div>
+      ${pamphletHtml}
       <a class="nav-pill nav-pill--back" href="#about" data-go="room"><span aria-hidden="true">←</span> Back to room</a>
     </div>
 
@@ -265,13 +345,15 @@ export async function buildAbout(config, { rows }, asset, root = "") {
       <button class="btn-big btn-big--back" type="button" data-go="room">Back to room</button>
     </div>
   </div>
-  <p class="room-hint">Answer the call<span>Tap the green button on the phone</span></p>
+  <div class="room-scrim" aria-hidden="true"></div>
+  <p class="room-hint room-hint--ringing">Jam is calling<span>Pick up the phone, then answer with the green button</span></p>
+  <p class="room-hint room-hint--parked">Jam’s parked outside<span>Click the car for a lift to the restaurant, or the pamphlet for a quick order</span></p>
   <div class="room-dark" aria-hidden="true"></div>
   <div class="laptop-tip" role="dialog" aria-labelledby="laptop-tip-title" hidden>
     <div class="laptop-tip-card">
       <p class="laptop-tip-icon" aria-hidden="true">💻</p>
       <h2 id="laptop-tip-title">Best on a laptop</h2>
-      <p>${esc(call.name)}’s living room is a little world to explore: answer the phone, flick through the file, read the pamphlet. It works here, but it’s tastier on a bigger screen.</p>
+      <p>${esc(call.name)}’s living room is a little world to explore: pick up the phone, flick through the file, read the pamphlet. It works here, but it’s tastier on a bigger screen.</p>
       <button class="gbtn gbtn--primary" type="button">Continue anyway</button>
     </div>
   </div>

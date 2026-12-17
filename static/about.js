@@ -24,6 +24,7 @@
   var view = "room";
   var step = 0; // 0: the incoming call; 1..STEPS: Jam speaking
   var answered = false;
+  var parked = false; // Jam's car, outside the window once the call is over
 
   // ---- Fitting the 1512 x 982 stage to the window
   var NARROW = matchMedia("(max-width: 820px), (max-aspect-ratio: 1/1)");
@@ -236,6 +237,17 @@
   var cardText = card.querySelector(".card-text");
   var cardNext = card.querySelector(".card-next");
   var cardSkip = card.querySelector(".card-skip");
+  var skipHTML = cardSkip.innerHTML;
+  // Put the two card buttons back to Next and Skip, or to the two ways out
+  // at the end of the call: Jam's car, or a quick order off the pamphlet.
+  function cardButtons(next, nextGo, skip, skipGo) {
+    cardNext.hidden = false;
+    cardNext.textContent = next;
+    cardNext.setAttribute("data-go", nextGo);
+    cardSkip.hidden = false;
+    if (skip) cardSkip.textContent = skip; else cardSkip.innerHTML = skipHTML;
+    cardSkip.setAttribute("data-go", skipGo || "transcript");
+  }
   var pad = function (n) { return (n < 10 ? "0" : "") + n; };
 
   function showStep(i) {
@@ -243,13 +255,10 @@
     if (i === 0) {
       hush();
       phone.classList.remove("is-speaking");
-      cardLabel.textContent = "Living room  /  Ringing";
+      cardLabel.textContent = room.getAttribute("data-incoming-label") || "Ringing";
       cardTitle.textContent = room.getAttribute("data-incoming-title") || "Incoming call";
       cardText.textContent = room.getAttribute("data-incoming-text") || "";
-      cardNext.hidden = false;
-      cardNext.textContent = "Answer call";
-      cardNext.setAttribute("data-go", "call:1");
-      cardSkip.hidden = true;
+      cardButtons("Answer call", "call:1");
       return;
     }
     if (!answered) {
@@ -260,15 +269,15 @@
     }
     var line = script[i - 1];
     phone.classList.add("is-speaking");
-    cardLabel.textContent = "On the phone  /  " + pad(i) + " of " + pad(STEPS);
+    cardLabel.textContent = pad(i) + " of " + pad(STEPS);
     cardTitle.textContent = line.title;
     cardText.textContent = line.card;
     var last = i === STEPS;
-    cardNext.hidden = last;
-    cardSkip.hidden = last;
-    cardNext.textContent = "Next →";
-    cardNext.setAttribute("data-go", "call:" + (i + 1));
+    if (last) cardButtons("Hop in the car →", "pickup", "Order off the pamphlet", "pamphlet");
+    else cardButtons("Next →", "call:" + (i + 1));
     speak(i);
+    // The last line: Jam's car pulls up outside, ready for after the call.
+    if (last) park({ honk: 2600 });
   }
 
   // ---- Jam's file
@@ -322,11 +331,20 @@
     if (t) t.play();
     else if (then) then();
   }
+  // The car parks outside and stays there, whichever view you go to.
+  function park(how) {
+    if (parked) return;
+    parked = true;
+    room.classList.add("is-car-parked", "is-car-here");
+    room.querySelectorAll(".hit--car").forEach(function (b) { b.disabled = false; });
+    if (how && how.honk != null) setTimeout(honk, reduced ? 0 : how.honk);
+  }
   function resetRide() {
     rideTimers.forEach(clearTimeout);
     rideTimers = [];
     if (rideTalk && !rideTalk.done) { var t = rideTalk; rideTalk = null; t.finish(); }
-    room.classList.remove("is-car-here", "is-car-leaving", "is-car-honk");
+    room.classList.remove("is-car-leaving", "is-car-honk");
+    if (!parked) room.classList.remove("is-car-here");
     rideBubble.classList.remove("is-on");
     pickup.classList.remove("is-asking", "is-replying");
     round = 0;
@@ -337,11 +355,12 @@
   }
   function arrive() {
     resetRide();
-    later(function () { room.classList.add("is-car-here"); }, 350);
-    later(honk, 1800);
+    var wait = parked ? 0 : 1450; // already parked: no need to drive up
+    later(function () { park(); }, 350);
+    later(honk, 350 + wait);
     later(function () {
       jamSays(first.invite, function () { pickup.classList.add("is-asking"); });
-    }, 2300);
+    }, 850 + wait);
   }
   pickup.querySelector('[data-reply="open"]').addEventListener("click", function () {
     pickup.classList.remove("is-asking");
@@ -393,10 +412,27 @@
     call: function () { return cardTitle; },
     transcript: function () { return room.querySelector("#transcript-title"); },
     pamphlet: function () { return room.querySelector("#pamphlet-title"); },
-    file: function () { return file && (file.classList.contains("is-open") ? tabs[0] : file.querySelector(".file-cover")); },
+    // The section you're on (in the 3D room the file opens by itself).
+    file: function () {
+      if (!file) return null;
+      var on = tabs.filter(function (t) { return t.getAttribute("aria-selected") === "true"; })[0] || tabs[0];
+      return file.classList.contains("is-open") || room.classList.contains("room-3d") ? on : file.querySelector(".file-cover");
+    },
     pickup: function () { return pickup.querySelector(".btn-big--back"); },
     room: function () { return room.querySelector(".hit--phone"); },
   };
+
+  // The header marks where you are: Resume while the file is open, else About.
+  var navAbout = document.querySelector('.site-header nav a[href$="about/"]');
+  var navResume = document.querySelector('.site-header nav a[href$="about/#resume"]');
+  function markNav(v) {
+    if (!navAbout || !navResume) return;
+    var onFile = v === "file";
+    navResume.toggleAttribute("aria-current", onFile);
+    if (onFile) navResume.setAttribute("aria-current", "page");
+    navAbout.toggleAttribute("aria-current", !onFile);
+    if (!onFile) navAbout.setAttribute("aria-current", "page");
+  }
 
   function go(target, how) {
     how = how || {};
@@ -415,12 +451,20 @@
     if (next !== "file" && was === "file") setTimeout(function () { if (view !== "file") openFile(false); }, 600);
     view = next;
     room.setAttribute("data-view", next);
-    if (next === "room") {
-      pan = null;
-      if (!answered) startRinging(how.first ? 10 : 3);
+    markNav(next);
+    if (next === "transcript") park();
+    // It keeps ringing in your hand until you press the green button.
+    var ringing = room.classList.contains("is-ringing");
+    if (answered) {
+      stopRinging();
+    } else if (next === "room") {
+      startRinging(how.first ? 10 : 3);
+    } else if (next === "call" && step === 0) {
+      if (!ringing) startRinging(4);
     } else {
       stopRinging();
     }
+    if (next === "room") pan = null;
     if (next === "pickup" && was !== "pickup") arrive();
     fit();
     room.dispatchEvent(new CustomEvent("room:view", { detail: { view: next, was: was, step: step } }));
@@ -434,9 +478,8 @@
     }
   }
 
-  // While it rings, the phone is answered with its green button, not by
-  // picking it up: tapping the phone itself just points at the button.
-  var hint = room.querySelector(".room-hint");
+  // A gentle shake of the hint, when something can't be picked up just now.
+  var hint = room.querySelector(".room-hint--ringing");
   function nudge() {
     if (!hint) return;
     hint.classList.remove("is-nudged");
@@ -449,13 +492,9 @@
     var el = e.target.closest("[data-go]");
     if (!el || !room.contains(el)) return;
     e.preventDefault();
-    if (el.matches(".hit--phone") && !answered && room.classList.contains("room-3d")) {
-      nudge();
-      var answer = room.querySelector(".ph-button--answer");
-      if (e.detail === 0 && answer) answer.focus({ preventScroll: true });
-      return;
-    }
-    go(el.getAttribute("data-go"), { focus: e.detail === 0 || el.matches(".pill, .card-next") });
+    // The phone on the table: pick it up first, then answer in your hand.
+    if (view === "room" && el.closest(".phone")) return go("call", { focus: e.detail === 0 });
+    go(el.getAttribute("data-go"), { focus: e.detail === 0 || el.matches(".card-next, .say-link") });
   });
   addEventListener("keydown", function (e) {
     if (e.key === "Escape" && view !== "room" && !leaving) go("room", { focus: true });
@@ -476,6 +515,7 @@
     fit: fit,
     view: function () { return view; },
     answered: function () { return answered; },
+    parked: function () { return parked; },
     layout: function () { return layout; },
   };
 
@@ -495,6 +535,7 @@
     }
   }
 
+  room.querySelectorAll(".hit--car").forEach(function (b) { b.disabled = !parked; });
   fromHash({ first: true });
   requestAnimationFrame(function () { requestAnimationFrame(function () { room.classList.add("is-ready"); }); });
 })();

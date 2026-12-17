@@ -53,55 +53,90 @@ export default {
     photo: "about/chef-photo.webp",
     // Link for the "Download PDF Resume" button. Leave empty to hide it.
     resumePdf: "",
-    // The phone call in the living room. Each step is one line of Jam talking
-    // on the phone: `card` is the panel beside the phone, `bubble` is what she
-    // says. To use a recording instead of the typed babble, put the file in
+    // The phone call in the living room. Pick the phone up, then answer it
+    // with the green button, and Jam talks you through who she is, line by
+    // line: `card` is the text beside the phone, `bubble` is what she says.
+    // To use a recording instead of the typed babble, put the file in
     // static/about/voice/ and set `audio`, e.g. audio: "about/voice/meet.mp3";
     // the words then appear at the pace of the recording.
+    //
+    // `transcript` is the line as it reads in the call transcript, where
+    // [words](go:file) becomes a link: go:file opens the résumé, go:pamphlet
+    // the pamphlet, go:pickup the car outside. A bubble that starts with its
+    // title ("Why I cook with design. ...") shows that title in bold there.
     call: {
       incoming: {
+        label: "Ringing",
         title: "Incoming call",
         text: "Jam is calling from the kitchen. Pick up to hear her Introduction.",
       },
       steps: [
         {
           title: "Meet Jam",
-          card: "A quick introduction before we head to the kitchen.",
-          bubble: "Soo I heard you were looking for a Designer... my initials are JAM. I'm Jessica Amelinda Mang, a UI/UX designer who likes to experiment, make a mess, and create something worth serving.",
-          // The call transcript uses this instead of the bubble. Elsewhere a
-          // bubble that starts with its title shows that title in bold there.
-          transcript: "For those curious, my initials are JAM. I'm Jessica Amelinda Mang, a UI/UX designer who likes to experiment, make a mess, and create something worth serving.",
+          card: "A quick hello before you look around.",
+          bubble: "Heyy, you picked up! Soo I heard you were looking for a designer... my initials are JAM. I'm Jessica Amelinda Mang, a UI/UX designer who loves turning messy, complicated ideas into something clear and tasty to look at.",
+          transcript: "Heyy, you picked up! For those curious, my initials are JAM. I'm Jessica Amelinda Mang, a UI/UX designer who loves turning messy, complicated ideas into something clear and tasty to look at.",
           audio: "",
         },
         {
           title: "Why I cook with design",
-          card: "Spot the little problems hiding in everyday life.",
-          bubble: "Why I cook with design. I've always thought outside the box, and being social by nature, I notice the little problems in people's everyday lives. Design technology gave me a way to turn those observations into real solutions.",
+          card: "Spot the little things that trip people up.",
+          bubble: "Why I cook with design. Honestly? I'm a people person, so I notice the little things that trip people up every day. Design is how I turn those moments into visuals that just click, whether it's a screen, a poster or a slide deck.",
           audio: "",
         },
         {
           title: "How I get the recipe right",
-          card: "Reflect, iterate, and taste test with real people.",
-          bubble: "How I get the recipe right. Design is a lot like cooking. I reflect on what isn't working, iterate, and keep taste testing with real people until the recipe is right.",
+          card: "Good brief, good bones, lots of taste testing.",
+          bubble: "How I get the recipe right. Same as cooking, really. Start with a good brief, get the type, hierarchy and layout right, then keep taste testing with real people and tweak until every detail is just right.",
           audio: "",
         },
         {
           title: "What that has served up",
-          card: "A few things that came out of the kitchen.",
-          bubble: "What that has served up. That habit put me on the UTS Dean's List in 2026, earned High Distinctions across interaction design, and grew UXID @ UTS, the society I founded, to 300+ members.",
+          card: "A few dishes that came out of the kitchen.",
+          bubble: "What that has served up. Brand-aligned wayfinding for hospitals at Envent, campaign content for JBL, and events for UXID @ UTS, the society I founded and grew to 300+ members. Oh, and the UTS Dean's List in 2026!",
+          transcript: "What that has served up. Brand-aligned wayfinding for hospitals at Envent, campaign content for JBL, and events for UXID @ UTS, the society I founded and grew to 300+ members. Oh, and the UTS Dean's List in 2026! The full ingredient list is in [my resume](go:file) on the table, so have a flick through.",
           audio: "",
         },
         {
           title: "See you in the kitchen",
           heading: "An invitation from Jam",
-          card: "End the call when you’re ready to head to the restaurant she will pick you up.",
-          bubble: "So, welcome to my kitchen. Let's see what I've been cooking.\n\nIF you want to come to the kitchen feel free to end this call and i can take u!",
+          card: "Hang up and Jam picks you up, or order a project straight off the pamphlet.",
+          bubble: "Okay, enough about me, let's see what I've been cooking! I'm parked right outside, so hang up and I'll drive you to the restaurant. Or if you're starving, grab the pamphlet on the table and order a project straight off the menu.",
+          transcript: "Okay, enough about me, let's see what I've been cooking! I'm parked right outside, so [hop in the car](go:pickup) and I'll drive you to the restaurant. Or if you're starving, grab [the pamphlet](go:pamphlet) on the table and order a project straight off the menu.",
           audio: "",
         },
       ],
     },
-    // The car at the window once you end the call: Jam pulls up, honks, and offers a
-    // lift to the restaurant (the home page). "No" gets a cheeky answer.
+    // The pamphlet (Figma: Open three-panel pamphlet). Each dish is a project
+    // from Notion, by its Slug, in this order: the first two are "Popular
+    // projects", the rest "Other projects". A dish shows only while its
+    // project is Featured on Portfolio. Title and summary come from Notion;
+    // `blurb` and `tags` here replace them, `image` and `icon` are pictures
+    // in static/about/room/pamphlet/ (else the Notion cover). The "instant
+    // delivery" panel is only a signpost to the dishes, so it links nowhere.
+    pamphlet: {
+      dishes: [
+        {
+          slug: "envent",
+          image: "kiosk.png",
+          icon: "envent-icon.png",
+          tags: ["UI DESIGN", "INFORMATION ARCHITECTURE", "UX RESEARCH", "PROTOTYPING"],
+          blurb: "Helping visitors find their way through unfamiliar spaces.",
+        },
+        {
+          slug: "periodt",
+          image: "periodt-phone.png",
+          icon: "periodt-icon.png",
+          tags: ["UI DESIGN", "UX RESEARCH", "PROTOTYPING", "FRONTEND"],
+          blurb: "Rethinking period tracking around the realities of athletic performance.",
+        },
+        { slug: "swipeshop" },
+      ],
+      contact: { city: "Sydney", phone: "0451 156 160" },
+    },
+    // The car at the window, once the call is over: Jam parks outside, honks,
+    // and offers a lift to the restaurant (the home page). Going back to the
+    // room leaves the car parked there. "No" gets a cheeky answer.
     ride: {
       car: "about/car.webp",
       invite: "Get in the car, we're going to the restaurant!",

@@ -77,23 +77,6 @@ async function main() {
   // three.js, for the About page's living room.
   await copyFile(path.join(ROOT, "node_modules/three/build/three.module.min.js"), path.join(DIST, "vendor", "three.module.min.js"));
 
-  // About the Chef is optional: if Notion can't be read, the rest still builds
-  // and the header leaves out the About link.
-  let aboutHtml = "";
-  if (config.about?.pageId) {
-    try {
-      const blocks = await source.getBlocks(config.about.pageId);
-      const rows = config.about.resumeDataSourceId
-        ? (await source.queryResume(config.about.resumeDataSourceId)).map(toResumeRow)
-        : [];
-      const prefixAsset = async (url, kind) => fromRoot(await asset(url, kind), "../");
-      aboutHtml = await buildAbout(config, { blocks, rows }, prefixAsset, "../");
-    } catch (err) {
-      console.warn(`Skipped About the Chef: ${err.message}`);
-    }
-  }
-  const site = { ...config, about: aboutHtml ? config.about : null };
-
   const pages = await source.queryProjects();
   const projects = pages.map(toProject);
 
@@ -107,6 +90,23 @@ async function main() {
     seen.add(p.slug);
     p.coverPath = await asset(p.covers[0]);
   }
+
+  // About the Chef is optional: if Notion can't be read, the rest still builds
+  // and the header leaves out the About link.
+  let aboutHtml = "";
+  if (config.about?.pageId) {
+    try {
+      const blocks = await source.getBlocks(config.about.pageId);
+      const rows = config.about.resumeDataSourceId
+        ? (await source.queryResume(config.about.resumeDataSourceId)).map(toResumeRow)
+        : [];
+      const prefixAsset = async (url, kind) => fromRoot(await asset(url, kind), "../");
+      aboutHtml = await buildAbout(config, { blocks, rows, projects: projects.map((p) => ({ ...p, cover: p.coverPath })) }, prefixAsset, "../");
+    } catch (err) {
+      console.warn(`Skipped About the Chef: ${err.message}`);
+    }
+  }
+  const site = { ...config, about: aboutHtml ? config.about : null };
 
   for (const [i, p] of projects.entries()) {
     const blocks = await source.getBlocks(p.id);

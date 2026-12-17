@@ -10,6 +10,8 @@
 // this file only draws it. Without WebGL, on small screens and with reduced
 // motion, the page keeps the flat 2D room.
 import * as THREE from "./vendor/three.module.min.js";
+import { buildHand, cornerGrip, skinMaterials } from "./hand3d.js";
+import { paintHTML } from "./paint-html.js";
 
 const room = document.querySelector(".room");
 const JR = window.JamRoom;
@@ -141,16 +143,18 @@ PHONE.w = PHONE.sw + PHONE.bezel * 2;
 PHONE.h = PHONE.sh + PHONE.bezel * 2;
 const FILE_H = 0.24;
 const FU = FILE_H / 466; // one Figma pixel of the file
-const PAMPH_H = 0.165;
-const PU = PAMPH_H / 563; // one Figma pixel of the pamphlet
-const PANEL_W = 211 * PU;
+const PAMPH_H = 0.2; // a DL tri-fold, folded
+const PAMPH_PX = [575.6, 505.4]; // the pamphlet in Figma (Open three-panel pamphlet)
+const PU = PAMPH_H / PAMPH_PX[1]; // one Figma pixel of the pamphlet
+const PANEL_W = (PAMPH_PX[0] / 3) * PU;
 
 // Where each thing goes when held, in Figma frame pixels (the panels beside
 // it are laid out on that frame).
 const TARGET = {
   phone: { x: 181, y: 155, w: 322.956, h: 675.95 },
   file: { x: 342, y: 160, w: 828, h: 466 },
-  pamphlet: { x: 439.76, y: 166.2, w: 633, h: 563 },
+  // Up close, 1.35x the Figma pamphlet, to read it properly.
+  pamphlet: { x: 367.47, y: 158, w: 777.06, h: 682.29 },
 };
 
 // ---------------------------------------------------------------- start
@@ -160,13 +164,12 @@ async function start() {
 
   const ROOM = BASE + "about/room/";
   const carSrc = room.querySelector(".ride-car img")?.src || BASE + "about/car.webp";
-  const [roomImg, rideImg, carImg, posterImg, avatarImg, pamphImg, answerImg, endImg, signalImg, batteryImg] = await Promise.all([
+  const [roomImg, rideImg, carImg, posterImg, avatarImg, answerImg, endImg, signalImg, batteryImg] = await Promise.all([
     loadImage(ROOM + "room.webp"),
     loadImage(ROOM + "ride-view.webp"),
     loadImage(carSrc),
     loadImage(ROOM + "caller-poster.png"),
     loadImage(ROOM + "caller-avatar.png"),
-    loadImage(ROOM + "pamphlet-open.webp"),
     loadImage(ROOM + "handset-answer.svg"),
     loadImage(ROOM + "handset-end.svg"),
     loadImage(ROOM + "status-signal.svg"),
@@ -213,12 +216,17 @@ async function start() {
       uRideMix: { value: 0 },
       uCarX: { value: -540 },
       uCarY: { value: 0 },
+      uCarHover: { value: 0 },
     },
     vertexShader: `void main() { gl_Position = vec4(position.xy, 0.9999, 1.0); }`,
     fragmentShader: `
       uniform sampler2D uRoom, uRide, uCar;
       uniform vec2 uView, uOff;
-      uniform float uDpr, uScale, uTime, uShade, uDusk, uRideMix, uCarX, uCarY;
+      uniform float uDpr, uScale, uTime, uShade, uDusk, uRideMix, uCarX, uCarY, uCarHover;
+      float carA(vec2 cu) {
+        if (cu.x < 0.0 || cu.x > 1.0 || cu.y < 0.0 || cu.y > 1.0) return 0.0;
+        return texture2D(uCar, vec2(cu.x, 1.0 - cu.y)).a;
+      }
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float noise(float x) { float i = floor(x); float f = fract(x); return mix(hash(vec2(i, 1.7)), hash(vec2(i + 1.0, 1.7)), f * f * (3.0 - 2.0 * f)); }
       void main() {
@@ -235,6 +243,18 @@ async function start() {
           vec2 sh = (st - vec2(959.0 + uCarX + 205.5, 429.5)) / vec2(205.5, 9.5);
           rv *= 1.0 - 0.35 * smoothstep(1.0, 0.2, length(sh));
           vec2 cu = (st - vec2(940.0 + uCarX, 243.0 + uCarY)) / vec2(470.0, 181.89);
+          // Hovered: the room's outline round the car (#FFC2D6 on #330D1B).
+          if (uCarHover > 0.001) {
+            float r3 = 0.0, r5 = 0.0;
+            for (int i = 0; i < 16; i++) {
+              float a = float(i) * 0.3927;
+              vec2 d = vec2(cos(a), sin(a)) / vec2(470.0, 181.89);
+              r3 = max(r3, carA(cu + d * 2.75));
+              r5 = max(r5, carA(cu + d * 5.0));
+            }
+            vec3 ol = mix(vec3(0.2, 0.051, 0.106), vec3(1.0, 0.761, 0.839), smoothstep(0.3, 0.7, r3));
+            rv = mix(rv, ol, smoothstep(0.3, 0.7, max(r3, r5)) * uCarHover);
+          }
           if (cu.x >= 0.0 && cu.x <= 1.0 && cu.y >= 0.0 && cu.y <= 1.0) {
             vec4 c = texture2D(uCar, vec2(cu.x, 1.0 - cu.y));
             rv = mix(rv, c.rgb, c.a);
@@ -345,10 +365,6 @@ async function start() {
   }
   scene.add(table);
 
-  const skin = new THREE.MeshStandardMaterial({ color: 0xeab89b, roughness: 0.62 });
-  function finger(len, r = 0.0085) {
-    return mesh(new THREE.CapsuleGeometry(r, len, 6, 12), skin, { receive: false });
-  }
 
   // ---- the phone
   function phoneScreenCanvas() {
@@ -440,23 +456,6 @@ async function start() {
     cam.position.set(-0.02, 0.058, -PHONE.depth / 2 - 0.0008);
     phone.add(body, glass, screen, cam);
   }
-  // Holding it: a thumb on the left edge, fingertips round the right.
-  const phoneHand = new THREE.Group();
-  {
-    const thumb = finger(0.03, 0.0095);
-    thumb.position.set(-PHONE.w / 2 - 0.0062, -0.03, 0.004);
-    thumb.rotation.z = -0.35;
-    phoneHand.add(thumb);
-    [0.012, -0.01, -0.032, -0.052].forEach((y, i) => {
-      const f = finger(0.016, 0.0078);
-      f.position.set(PHONE.w / 2 + 0.0035, y, -0.0045);
-      f.rotation.z = Math.PI / 2 + 0.15;
-      f.scale.setScalar(1 - i * 0.05);
-      phoneHand.add(f);
-    });
-    phoneHand.scale.setScalar(0.0001);
-    phone.add(phoneHand);
-  }
   // A little walnut stand, so it leans facing you.
   const stand = new THREE.Group();
   {
@@ -534,17 +533,6 @@ async function start() {
     fileCover.position.z = 0.0042;
     file.add(back, paper, fileCover);
   }
-  const fileHand = new THREE.Group();
-  {
-    [-1, 1].forEach((side) => {
-      const t = finger(0.026, 0.0105);
-      t.position.set(side < 0 ? -COVER_W + 0.03 : COVER_W - 0.03, -FILE_H / 2 - 0.004, 0.007);
-      t.rotation.z = side * 0.55;
-      fileHand.add(t);
-    });
-    fileHand.scale.setScalar(0.0001);
-    file.add(fileHand);
-  }
   const fileRest = (() => {
     const o = new THREE.Object3D();
     o.rotation.order = "YXZ";
@@ -561,11 +549,28 @@ async function start() {
   const panels = [];
   {
     const backMat = new THREE.MeshStandardMaterial({ color: 0x5e1733, roughness: 0.7 });
+    // Painted from the pamphlet's own HTML, so it's the same design up close
+    // and on the table. Plain paper until that's ready.
+    const paper = document.createElement("canvas");
+    paper.width = Math.round(PAMPH_PX[0] * 3);
+    paper.height = Math.round(PAMPH_PX[1] * 3);
+    const pctx = paper.getContext("2d");
+    pctx.fillStyle = "#f9f7ea";
+    pctx.fillRect(0, 0, paper.width, paper.height);
+    const pamphTex = texture(paper);
+    const pamphTexes = [];
+    const pamphSrc = room.querySelector(".pamphlet-open");
+    if (pamphSrc) {
+      paintHTML(pamphSrc, 3, paper)
+        .then(() => pamphTexes.forEach((t) => { t.needsUpdate = true; }))
+        .catch((e) => console.warn("Pamphlet paint:", e));
+    }
     let parent = pamphlet;
     for (let i = 0; i < 3; i++) {
       const hinge = new THREE.Group();
       if (i) hinge.position.x = PANEL_W;
-      const tex = texture(pamphImg);
+      const tex = pamphTex.clone();
+      pamphTexes.push(tex);
       tex.repeat.set(1 / 3, 1);
       tex.offset.set(i / 3, 0);
       const front = mesh(new THREE.PlaneGeometry(PANEL_W, PAMPH_H), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, alphaTest: 0.5, side: THREE.DoubleSide }));
@@ -580,17 +585,6 @@ async function start() {
     }
   }
   const FOLD = [0.62, -1.24, 1.24];
-  const pamphHand = new THREE.Group();
-  {
-    [0, 1].forEach((side) => {
-      const t = finger(0.024, 0.0095);
-      t.position.set(side ? PANEL_W * 3 + 0.005 : -0.005, -0.03, 0.006);
-      t.rotation.z = side ? 0.3 : -0.3;
-      pamphHand.add(t);
-    });
-    pamphHand.scale.setScalar(0.0001);
-    pamphlet.add(pamphHand);
-  }
   const pamphRest = (() => {
     const o = new THREE.Object3D();
     o.rotation.set(0, -0.32, 0);
@@ -646,9 +640,41 @@ async function start() {
 
   // ---- the close-up dimming, drawn between the room and what you hold
   const flatCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const shadeMat = new THREE.MeshBasicMaterial({ color: 0x210f1b, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false });
+  // Two layers in one: the close-up dimming (Figma: Warm room shade, #210f1b
+  // at 31%) and the gradient the words sit on (Figma: Rectangle 12, #33212d
+  // from clear at y 299 to solid at the floor).
+  const shadeMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      uView: backdropMat.uniforms.uView,
+      uDpr: backdropMat.uniforms.uDpr,
+      uScale: backdropMat.uniforms.uScale,
+      uOff: backdropMat.uniforms.uOff,
+      uShade: { value: 0 },
+      uScrim: { value: 0 },
+      uTop: { value: 299 },
+      uTopA: { value: 0 },
+    },
+    vertexShader: `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: `
+      uniform vec2 uView, uOff; uniform float uDpr, uScale, uShade, uScrim, uTop, uTopA;
+      void main() {
+        vec2 v = gl_FragCoord.xy / uDpr;
+        v.y = uView.y - v.y;
+        float y = (v.y - uOff.y) / uScale;
+        float s = uShade * 0.31;
+        float c = uScrim * mix(uTopA, 1.0, clamp((y - uTop) / (990.0 - uTop), 0.0, 1.0));
+        float a = 1.0 - (1.0 - s) * (1.0 - c);
+        vec3 col = (vec3(0.129, 0.059, 0.106) * s * (1.0 - c) + vec3(0.2, 0.129, 0.176) * c) / max(a, 0.0001);
+        gl_FragColor = vec4(col, a);
+      }`,
+  });
   const shadeScene = new THREE.Scene();
-  shadeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shadeMat));
+  const shadeQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shadeMat);
+  shadeQuad.frustumCulled = false;
+  shadeScene.add(shadeQuad);
 
   // ---- hover outlines (Figma: a #FFC2D6 line on a #330D1B offset)
   const maskRT = new THREE.WebGLRenderTarget(4, 4);
@@ -698,7 +724,7 @@ async function start() {
   labels.className = "room-labels";
   room.appendChild(labels);
   const label = {};
-  [["phone", "Phone", "call"], ["file", "Resume", "file"], ["pamphlet", "Pamphlet", "pamphlet"]].forEach(([k, text, go]) => {
+  [["phone", "Phone", "call"], ["file", "Resume", "file"], ["pamphlet", "Pamphlet", "pamphlet"], ["car", "Jam’s ride", "pickup"]].forEach(([k, text, go]) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "label3d";
@@ -711,14 +737,114 @@ async function start() {
 
   // ---- state for each thing on the table
   const items = {
-    phone: { obj: phone, rest: phoneRest, hand: phoneHand, t: 0, arc: 0.1, rectH: PHONE.sh,
+    phone: { obj: phone, rest: phoneRest, t: 0, arc: 0.1, rectH: PHONE.sh,
       rectCenter: new THREE.Vector3(0, 0, PHONE.depth / 2 + 0.0002), tilt: new THREE.Euler(-0.03, 0.12, 0.03) },
-    file: { obj: file, rest: fileRest, hand: fileHand, t: 0, arc: 0.12, rectH: FILE_H, open: 0,
+    file: { obj: file, rest: fileRest, t: 0, arc: 0.12, rectH: FILE_H, open: 0,
       rectCenter: new THREE.Vector3(((-398.5 + 429.5) / 2) * FU, 0, 0.003), tilt: new THREE.Euler(-0.025, -0.05, -0.012) },
-    pamphlet: { obj: pamphlet, rest: pamphRest, hand: pamphHand, t: 0, arc: 0.1, rectH: PAMPH_H, flat: 0,
+    pamphlet: { obj: pamphlet, rest: pamphRest, t: 0, arc: 0.1, rectH: PAMPH_H, flat: 0,
       rectCenter: new THREE.Vector3(PANEL_W * 1.5, 0, 0.0005), tilt: new THREE.Euler(-0.03, 0.05, 0.01) },
   };
   const HELD_IN = { call: "phone", file: "file", pamphlet: "pamphlet" };
+
+  // ---- hands. They're drawn on a canvas of their own over the phone screen,
+  // the open file and the pamphlet (which are HTML), so a thumb resting on
+  // the screen sits in front of it. The held thing is drawn into that canvas
+  // as depth only, so fingers behind it stay hidden.
+  const handCanvas = document.createElement("canvas");
+  handCanvas.className = "room-hands";
+  handCanvas.setAttribute("aria-hidden", "true");
+  map.after(handCanvas);
+  const hr = new THREE.WebGLRenderer({ canvas: handCanvas, antialias: true, alpha: true });
+  hr.setPixelRatio(renderer.getPixelRatio());
+  hr.outputColorSpace = THREE.SRGBColorSpace;
+  hr.toneMapping = THREE.NeutralToneMapping;
+  hr.toneMappingExposure = 1.05;
+  hr.setClearColor(0x000000, 0);
+  const handScene = new THREE.Scene();
+  {
+    // Warm key light from the window side, a soft fill, and a rim from the
+    // lamp behind so the fingers read against the room.
+    handScene.add(new THREE.HemisphereLight(0xfff1e8, 0x4a3028, 0.55));
+    const k = new THREE.DirectionalLight(0xffe0c2, 2.8);
+    k.position.set(1.1, 1.5, 1.3);
+    const l = new THREE.DirectionalLight(0xffc89a, 1.3);
+    l.position.set(-1.6, 0.9, -1.0);
+    const f = new THREE.DirectionalLight(0xf3e6ff, 0.45);
+    f.position.set(-0.6, 0.2, 1.6);
+    handScene.add(k, l, f);
+  }
+  const mats = skinMaterials();
+  const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false });
+  // Grips. The phone sits in the right hand: palm behind, fingers curled
+  // round the left edge, thumb on the right edge of the screen.
+  const PHONE_GRIP = {
+    wrist: [0.061, -0.11, -0.0172],
+    fingers: [-0.8, 0.6, 0.04],
+    palm: [0.06, 0, 1],
+    tips: [[-0.031, 0.012, -0.0125], [-0.0412, -0.012, 0.0065], [-0.0412, -0.034, 0.006], [-0.041, -0.058, 0.004]],
+    thumb: [[0.052, -0.05, 0.002], [0.046, -0.026, 0.0115], [0.037, -0.006, 0.0125]],
+    nailUp: [0.2, 0, 1],
+    box: { min: [-PHONE.w / 2, -PHONE.h / 2, -PHONE.depth / 2], max: [PHONE.w / 2, PHONE.h / 2, PHONE.depth / 2] },
+  };
+  // Hands: what each holds them by, and where (a corner of it, mirrored for
+  // the left hand). `parent` is the part of the object the hand follows.
+  const hands = [];
+  function addHand(item, parent, grip, at, mirror, show) {
+    const { group } = buildHand(grip, mats);
+    const anchor = new THREE.Group();
+    anchor.matrixAutoUpdate = false;
+    anchor.add(group);
+    handScene.add(anchor);
+    hands.push({ item, parent, anchor, at: new THREE.Vector3(...at), mirror, show: show || (() => 1) });
+  }
+  addHand("phone", phone, PHONE_GRIP, [0, 0, 0], false);
+  const fileGrip = cornerGrip(-0.0025, 0.0062);
+  addHand("file", file, fileGrip, [COVER_W + 0.012, -FILE_H / 2 - 0.008, 0], false);
+  // The left hand joins once the file is open, on the cover's edge.
+  addHand("file", file, fileGrip, [-COVER_W - 0.004, -FILE_H / 2 - 0.008, 0], true, () => smooth(0.55, 1, items.file.open));
+  const pamphGrip = cornerGrip(-0.0006, 0.0006);
+  addHand("pamphlet", panels[2], pamphGrip, [PANEL_W + 0.006, -PAMPH_H / 2 - 0.022, 0], false);
+  addHand("pamphlet", pamphlet, pamphGrip, [-0.006, -PAMPH_H / 2 - 0.022, 0], true);
+  // Depth stand-ins for the held things.
+  const proxies = [];
+  [["phone", phone], ["file", file], ["pamphlet", pamphlet]].forEach(([item, root]) => {
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const m = new THREE.Mesh(o.geometry, depthOnly);
+      m.matrixAutoUpdate = false;
+      m.renderOrder = -1;
+      m.frustumCulled = false;
+      handScene.add(m);
+      proxies.push({ item, src: o, m });
+    });
+  });
+  const tmpM = new THREE.Matrix4();
+  const camDown = new THREE.Vector3();
+  const mirrorM = new THREE.Matrix4().makeScale(-1, 1, 1);
+  function placeHands() {
+    for (const h of hands) {
+      const t = items[h.item].t;
+      // Only once the thing is up off the table and nearly in front of you:
+      // this layer can't see the table, so a hand any earlier would show
+      // through it.
+      const show = smooth(0.55, 1, t) * h.show();
+      h.anchor.visible = show > 0.001;
+      if (!h.anchor.visible) continue;
+      // The hand comes up from below the bottom of the screen to meet it.
+      const e = 1 - show;
+      camDown.set(0, -1, 0).applyQuaternion(camera.quaternion).multiplyScalar(e * e * 0.32);
+      h.anchor.matrix.makeTranslation(camDown.x, camDown.y, camDown.z)
+        .multiply(h.parent.matrixWorld)
+        .multiply(tmpM.makeTranslation(h.at.x, h.at.y, h.at.z));
+      if (h.mirror) h.anchor.matrix.multiply(mirrorM);
+      h.anchor.matrixWorldNeedsUpdate = true;
+    }
+    for (const p of proxies) {
+      p.m.visible = items[p.item].t > 0.001;
+      p.m.matrix.copy(p.src.matrixWorld);
+      p.m.matrixWorldNeedsUpdate = true;
+    }
+  }
 
   // ---- pointer
   const pointer = { x: 0, y: 0, nx: 0, ny: 0, sx: 0, sy: 0, in: false };
@@ -731,8 +857,15 @@ async function start() {
   const ray = new THREE.Raycaster();
   let hovered = null;
   let focused = null;
+  // Jam's car in the window, once it's parked (in Figma frame pixels).
+  function overCar(x, y) {
+    if (!JR.parked() || car.state !== "here" || Math.abs(car.x) > 1) return false;
+    const sx = (x - bd.x) / bd.scale, sy = (y - bd.y) / bd.scale;
+    return sx > Math.max(926, 950 + car.x) && sx < Math.min(1431, 1405 + car.x) && sy > 250 && sy < 425;
+  }
+  // What's under the pointer: only in the room itself, never in a close-up.
   function pick(x = pointer.x, y = pointer.y) {
-    if (x == null) return null;
+    if (x == null || JR.view() !== "room") return null;
     const under = document.elementFromPoint(x, y);
     if (under !== canvas) return null;
     const r = canvas.getBoundingClientRect();
@@ -743,14 +876,13 @@ async function start() {
       while (o && !o.userData.item) o = o.parent;
       if (o && items[o.userData.item].t < 0.01) return o.userData.item;
     }
-    return null;
+    return overCar(x, y) ? "car" : null;
   }
   canvas.addEventListener("click", (e) => {
     pointer.x = e.clientX; pointer.y = e.clientY; pointer.in = true;
     const k = pick(e.clientX, e.clientY);
     if (!k) return;
-    if (k === "phone" && !JR.answered()) return JR.nudge();
-    JR.go(k === "phone" ? "call" : k, { focus: false });
+    JR.go({ phone: "call", car: "pickup" }[k] || k, { focus: false });
   });
   // Keyboard: the hidden hit areas light up their object.
   room.querySelectorAll(".hit").forEach((h) => {
@@ -771,6 +903,7 @@ async function start() {
   function resize() {
     W = room.clientWidth; H = room.clientHeight;
     renderer.setSize(W, H, false);
+    hr.setSize(W, H, false);
     const dpr = renderer.getPixelRatio();
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
@@ -857,8 +990,17 @@ async function start() {
     u.uShade.value += ((close ? 1 : 0) - u.uShade.value) * Math.min(1, dt * 4);
     const pick_ = view === "pickup" ? 1 : 0;
     u.uDusk.value += (pick_ - u.uDusk.value) * Math.min(1, dt * 3);
-    u.uRideMix.value += (pick_ - u.uRideMix.value) * Math.min(1, dt * 3);
-    shadeMat.opacity = u.uShade.value * 0.31;
+    // The street outside shows while the car is there (and stays after).
+    const street = pick_ || JR.parked() ? 1 : 0;
+    u.uRideMix.value += (street - u.uRideMix.value) * Math.min(1, dt * 3);
+    const su = shadeMat.uniforms;
+    su.uShade.value = u.uShade.value;
+    const scrim = view === "call" || view === "transcript" ? 1 : 0;
+    su.uScrim.value += (scrim - su.uScrim.value) * Math.min(1, dt * 4);
+    if (scrim) {
+      su.uTop.value = view === "transcript" ? 0 : 299;
+      su.uTopA.value = view === "transcript" ? 0.6 : 0;
+    }
     dust.material.uniforms.uTime.value = time;
     dust.material.uniforms.uFade.value = 1 - u.uDusk.value * 0.7;
     lamp.intensity = 1.6 * (0.94 + 0.05 * Math.sin(time * 1.3) + 0.02 * Math.sin(time * 7.7));
@@ -905,35 +1047,55 @@ async function start() {
         it.obj.position.copy(it.rest.p);
         it.obj.quaternion.copy(it.rest.q);
       }
-      it.hand.scale.setScalar(Math.max(0.0001, smooth(0.55, 1, it.t)));
       setLayer(it.obj, it.t > 0 ? 1 : 0);
     }
     // The file opens once in hand; the pamphlet unfolds.
     const F = items.file;
+    // The file: once it's in hand, the HTML file takes over (it looks the
+    // same, closed) and opens with its own page turn, as on a small screen.
     F.open = clamp01(F.open + ((view === "file" && F.t >= 1) ? 1 : -1) * dt / 0.7);
-    fileCover.rotation.y = -Math.PI * ease(F.open);
+    // The 3D cover turns with the HTML one (unseen beneath it), so the left
+    // hand's fingers stay behind the page they hold.
+    fileCover.rotation.y = -Math.PI * ease(clamp01((F.open - 0.3) / 0.7));
     const P = items.pamphlet;
     P.flat = clamp01(P.flat + ((view === "pamphlet" && P.t >= 1) ? 1 : -1) * dt / 0.6);
     const fe = ease(P.flat);
     panels.forEach((h, i) => { h.rotation.y = FOLD[i] * (1 - fe); });
 
     // Ringing: the phone buzzes against its stand, in bursts.
+    // Ringing: the phone buzzes against its stand, in bursts, and keeps
+    // buzzing in your hand until you answer.
     const Ph = items.phone;
-    if (Ph.t === 0) {
+    {
       let buzz = 0;
-      if (room.classList.contains("is-ringing") && view === "room") {
+      if (room.classList.contains("is-ringing") && (view === "room" || view === "call")) {
         const ph = (time % 2.2) / 2.2;
         if (ph < 0.42) buzz = Math.sin(time * 95) * (1 - ph / 0.42 * 0.3);
       }
       const nt = time - nudgeAt;
-      if (nt < 0.5) buzz += Math.sin(nt * 40) * (1 - nt / 0.5) * 1.6;
-      phone.rotateZ(buzz * 0.014);
-      phone.position.x += buzz * 0.0012;
+      if (nt < 0.5 && Ph.t === 0) buzz += Math.sin(nt * 40) * (1 - nt / 0.5) * 1.6;
+      const k = Ph.t === 0 ? 1 : 0.35;
+      phone.rotateZ(buzz * 0.014 * k);
+      phone.position.x += buzz * 0.0012 * k;
     }
+    scene.updateMatrixWorld();
+    placeHands();
 
     // Hover: outline and name.
     hovered = focused || (pointer.in ? pick() : null);
+    if (focused === "car" && !JR.parked()) hovered = null;
     room.classList.toggle("is-pointing", !!hovered);
+    u.uCarHover.value += ((hovered === "car" ? 1 : 0) - u.uCarHover.value) * Math.min(1, dt * 10);
+    {
+      const lab = label.car;
+      lab.classList.toggle("is-on", hovered === "car");
+      if (hovered === "car") {
+        const [x, y] = stageToView(1175 + car.x, 236);
+        const s = JR.layout().s;
+        lab.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${Math.max(0.75, s).toFixed(3)})`;
+        lab.style.transformOrigin = "50% 100%";
+      }
+    }
     for (const k in items) {
       enableLayer(items[k].obj, 2, hovered === k);
       const lab = label[k];
@@ -952,19 +1114,24 @@ async function start() {
       }
     }
 
-    // Pinning the HTML on.
-    const showPhone = (view === "room" && Ph.t === 0) || (view === "call" && Ph.t >= 1);
+    // Pinning the HTML on. The phone's own screen (and its green button)
+    // only comes alive once it's in your hand.
+    const showPhone = view === "call" && Ph.t >= 1;
     phoneEl.classList.toggle("is-shown", showPhone);
     if (showPhone || Ph.t > 0) pin(phoneEl, phone, 322.956, 675.95, PHONE_CORNERS);
-    const showFile = view === "file" && F.open >= 1;
+    // Shown while in hand; it opens a beat later and closes before it's put
+    // down, so the 3D file is always closed when you see it.
+    const showFile = F.t >= 1 && (view === "file" || F.open > 0);
     if (fileEl) {
       fileEl.classList.toggle("is-shown", showFile);
+      fileEl.classList.toggle("is-open", view === "file" && F.open > 0.3);
+      fileCover.visible = !showFile;
       if (F.t > 0) pin(fileEl, file, 828, 466, FILE_CORNERS);
     }
     const showPamph = view === "pamphlet" && P.flat >= 1;
     if (pamphEl) {
       pamphEl.classList.toggle("is-shown", showPamph);
-      if (P.t > 0) pin(pamphEl, pamphlet, 633, 563, PAMPH_CORNERS);
+      if (P.t > 0) pin(pamphEl, pamphlet, PAMPH_PX[0], PAMPH_PX[1], PAMPH_CORNERS);
     }
 
     // The pick-up's speech bubble sits over the car in the window.
@@ -987,12 +1154,12 @@ async function start() {
     renderer.shadowMap.needsUpdate = true;
     camera.layers.set(0);
     renderer.render(scene, camera);
-    if (shadeMat.opacity > 0.002) renderer.render(shadeScene, flatCam);
+    if (su.uShade.value > 0.002 || su.uScrim.value > 0.002) renderer.render(shadeScene, flatCam);
     renderer.clearDepth();
     camera.layers.set(1);
     renderer.render(scene, camera);
 
-    if (hovered && items[hovered].t === 0) {
+    if (items[hovered] && items[hovered].t === 0) {
       renderer.setRenderTarget(maskRT);
       renderer.setClearColor(0x000000, 1);
       renderer.clear();
@@ -1019,6 +1186,8 @@ async function start() {
       renderer.setScissorTest(false);
     }
     camera.layers.set(0);
+    hr.clear();
+    if (hands.some((h) => h.anchor.visible)) hr.render(handScene, camera);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -1028,6 +1197,6 @@ if (canRun()) start().catch((e) => {
   // Anything goes wrong: back to the flat room.
   console.error(e);
   room.classList.remove("room-3d");
-  room.querySelectorAll(".room-canvas, .room-labels").forEach((n) => n.remove());
+  room.querySelectorAll(".room-canvas, .room-hands, .room-labels").forEach((n) => n.remove());
   JR.fit();
 });
