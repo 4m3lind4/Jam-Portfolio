@@ -464,8 +464,8 @@
       if (munchSound && !JamTalk.isOn()) munchSound.pause();
     });
     function root() {
-      var link = document.querySelector('link[href$="kitchen.css"]');
-      return link ? link.getAttribute("href").replace("kitchen.css", "") : "";
+      var link = document.querySelector('link[href*="kitchen.css"]');
+      return link ? link.getAttribute("href").replace(/kitchen\.css.*$/, "") : "";
     }
     // Once the plate is clear, the app plays through on the phone's screen
     // (muted, looping); tapping it opens the full walkthrough (static/appbox.js).

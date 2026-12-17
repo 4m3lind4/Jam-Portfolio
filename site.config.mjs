@@ -53,8 +53,89 @@ export default {
     photo: "about/chef-photo.webp",
     // Link for the "Download PDF Resume" button. Leave empty to hide it.
     resumePdf: "",
-    // The ride at the end of the page: the chef pulls up, honks, and offers a
-    // lift to the restaurant (the home page). "No" gets a cheeky answer.
+    // The phone call in the living room. Pick the phone up, then answer it
+    // with the green button, and Jam talks you through who she is, line by
+    // line: `card` is the text beside the phone, `bubble` is what she says.
+    // To use a recording instead of the typed babble, put the file in
+    // static/about/voice/ and set `audio`, e.g. audio: "about/voice/meet.mp3";
+    // the words then appear at the pace of the recording.
+    //
+    // `transcript` is the line as it reads in the call transcript, where
+    // [words](go:file) becomes a link: go:file opens the résumé, go:pamphlet
+    // the pamphlet, go:pickup the car outside. A bubble that starts with its
+    // title ("Why I cook with design. ...") shows that title in bold there.
+    call: {
+      incoming: {
+        label: "Ringing",
+        title: "Incoming call",
+        text: "Jam is calling. Pick up to hear her Introduction.",
+      },
+      steps: [
+        {
+          title: "Meet Jam",
+          card: "A quick hello before you look around.",
+          bubble: "Heyy, you picked up! For those curious, my initials are JAM, aka Jessica Amelinda Mang, a UI/UX designer who loves turning messy, complicated ideas into something that's clean and tasty to look at.",
+          audio: "about/voice/meet.m4a",
+        },
+        {
+          title: "Why I cook with design",
+          card: "Spot the little things that trip people up.",
+          bubble: "Why I cook with design. Honestly, I'm a people person, so I notice all the little things that trip people up every day. Design is how I turn those moments into visuals that just click, whether it's a screen, a poster or a slide deck.",
+          audio: "about/voice/why.m4a",
+        },
+        {
+          title: "How I get the recipe right",
+          card: "Good brief, good bones, lots of taste testing.",
+          bubble: "How I get the recipe right. Same as cooking, really. Starting off with a good brief, get the type, hierarchy and layout right, then keep taste testing with real people and tweak until every detail is right.",
+          audio: "about/voice/how.m4a",
+        },
+        {
+          title: "What that has served up",
+          card: "A few dishes that came out of the kitchen.",
+          bubble: "What that has served up. Brand-aligned wayfinding for hospitals at Envent, campaign content for JBL, and events for UXID @ UTS, the society I founded and grew to 300+ members. Oh, and the UTS Dean's List in 2026! The ingredient list is on my resume on the table, so you can flick through that.",
+          transcript: "What that has served up. Brand-aligned wayfinding for hospitals at Envent, campaign content for JBL, and events for UXID @ UTS, the society I founded and grew to 300+ members. Oh, and the UTS Dean's List in 2026! The ingredient list is on [my resume](go:file) on the table, so you can flick through that.",
+          audio: "about/voice/served.m4a",
+        },
+        {
+          title: "See you in the kitchen",
+          heading: "An invitation from Jam",
+          card: "Hang up and Jam picks you up, or order a project straight off the pamphlet.",
+          bubble: "That's enough about me, let's see what I've been cooking! I'm parked right outside, so hop in the car when you're ready to go to the restaurant. Or if you're really starving, grab the pamphlet on the table and order directly from that menu.",
+          transcript: "That's enough about me, let's see what I've been cooking! I'm parked right outside, so [hop in the car](go:pickup) when you're ready to go to the restaurant. Or if you're really starving, grab [the pamphlet](go:pamphlet) on the table and order directly from that menu.",
+          audio: "about/voice/invite.m4a",
+        },
+      ],
+    },
+    // The pamphlet (Figma: Open three-panel pamphlet). Each dish is a project
+    // from Notion, by its Slug, in this order: the first two are "Popular
+    // projects", the rest "Other projects". A dish shows only while its
+    // project is Featured on Portfolio. Title and summary come from Notion;
+    // `blurb` and `tags` here replace them, `image` and `icon` are pictures
+    // in static/about/room/pamphlet/ (else the Notion cover). The "instant
+    // delivery" panel is only a signpost to the dishes, so it links nowhere.
+    pamphlet: {
+      dishes: [
+        {
+          slug: "envent",
+          image: "kiosk.png",
+          icon: "envent-icon.png",
+          tags: ["UI DESIGN", "INFORMATION ARCHITECTURE", "UX RESEARCH", "PROTOTYPING"],
+          blurb: "Helping visitors find their way through unfamiliar spaces.",
+        },
+        {
+          slug: "periodt",
+          image: "periodt-phone.png",
+          icon: "periodt-icon.png",
+          tags: ["UI DESIGN", "UX RESEARCH", "PROTOTYPING", "FRONTEND"],
+          blurb: "Rethinking period tracking around the realities of athletic performance.",
+        },
+        { slug: "swipeshop" },
+      ],
+      contact: { city: "Sydney", phone: "0451 156 160" },
+    },
+    // The car at the window, once the call is over: Jam parks outside, honks,
+    // and offers a lift to the restaurant (the home page). Going back to the
+    // room leaves the car parked there. "No" gets a cheeky answer.
     ride: {
       car: "about/car.webp",
       invite: "Get in the car, we're going to the restaurant!",
@@ -70,6 +151,8 @@ export default {
         { answer: "I'll just keep honking until you say yes. *Honk! Honk! Honk!*", honk: 3, next: null },
       ],
       giveIn: "Fine, I'm coming!",
+      // What she says once you get in.
+      confirm: "Perfect. See you at the restaurant!",
     },
   },
 
@@ -141,6 +224,14 @@ export default {
   // The scroll-driven project menu on the home page.
   // Projects come from Notion; each Category becomes a menu section.
   menu: {
+    // Jam's phone in the bottom-right corner of the menu. `bubble` pops up
+    // the first time you reach the menu; tap the phone for a chat with her,
+    // which opens with `greeting`. Her answers come from reply() in
+    // static/menu-phone.js: that's where the chatbot plugs in.
+    phone: {
+      bubble: "Feel free to text me any question!",
+      greeting: "Hey, it's Jam! Ask me anything about my projects, how I work, or how to get in touch.",
+    },
     // Projects whose cover is a cut-out (transparent background), by Slug:
     // shown whole on the plate with a shadow that follows its shape.
     cutouts: ["envent"],

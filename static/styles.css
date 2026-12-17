@@ -111,6 +111,7 @@ a:hover { text-decoration-thickness: 2px; color: var(--jam-pink); }
 }
 .talk-sound[hidden] { display: none; }
 .talk-sound:hover { background: var(--jam-pink); color: #fff; }
+.talk-sound:focus-visible { outline: 3px solid var(--jam-pink); outline-offset: 3px; border-radius: 50%; box-shadow: 0 0 0 6px #fff; }
 .talk-sound .sound-cross, .talk-sound.is-off .sound-waves { display: none; }
 .talk-sound.is-off .sound-cross { display: inline; }
 /* Leave the corner free for it. */

@@ -7,8 +7,10 @@
   var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var KEY = "jam-sound";
   var ctx = null;
-  var on = true;
-  try { on = localStorage.getItem(KEY) !== "off"; } catch (e) {}
+  // Reduced motion starts quiet (the talking is a motion effect too), but the
+  // switch is still there for anyone who wants the sound.
+  var on = !reduced;
+  try { var saved = localStorage.getItem(KEY); if (saved) on = saved === "on"; } catch (e) {}
 
   function audio() {
     if (!ctx) {
@@ -103,7 +105,7 @@
       var wait = speed;
       if (/[.!?]/.test(c)) wait = speed * 6;
       else if (/[,;:—–]/.test(c)) wait = speed * 3;
-      else if (/[a-z]/.test(c) && shown % 2) blip(c, pitch);
+      else if (!opts.silent && /[a-z]/.test(c) && shown % 2) blip(c, pitch);
       timer = setTimeout(tick, wait);
     }
     api.play = function () {
@@ -113,6 +115,18 @@
       tick();
     };
     api.finish = finish;
+    // Stop talking where it is, without the words or onDone: for cutting in.
+    api.stop = function () {
+      clearTimeout(timer);
+      api.done = true;
+      bubble.classList.remove("is-talking");
+    };
+    // Show the words up to a point (0 to 1), e.g. in time with a recording.
+    api.seek = function (f) {
+      var to = Math.min(chars.length, Math.round(chars.length * f));
+      for (; shown < to; shown++) chars[shown].classList.add("is-on");
+      if (shown >= chars.length) finish();
+    };
     if (reduced) finish();
     bubble.__talk = api;
     return api;
@@ -121,10 +135,12 @@
   // The sound switch: any .talk-sound button on the page.
   function sync() {
     document.querySelectorAll(".talk-sound").forEach(function (b) {
-      b.hidden = reduced;
+      // A toggle: one fixed name, with the state in aria-pressed.
+      b.hidden = false;
       b.classList.toggle("is-off", !on);
-      b.setAttribute("aria-label", on ? "Turn sound off" : "Turn sound on");
-      b.title = on ? "Turn sound off" : "Turn sound on";
+      b.setAttribute("aria-label", "Sound");
+      b.setAttribute("aria-pressed", String(on));
+      b.title = on ? "Sound on: tap to mute" : "Sound off: tap to unmute";
     });
   }
   document.addEventListener("click", function (e) {
@@ -140,7 +156,7 @@
   });
   // Try to start right away; where the browser says no, the first gesture
   // of any kind unlocks it.
-  if (on && !reduced) audio();
+  if (on) audio();
   ["pointerdown", "touchstart", "keydown", "click"].forEach(function (type) {
     addEventListener(type, function () { if (on) audio(); }, { capture: true, passive: true });
   });
@@ -151,7 +167,7 @@
     prepare: prepare,
     reduced: reduced,
     // Other sounds on the page share the switch and the audio context.
-    audio: function () { return on && !reduced ? audio() : null; },
-    isOn: function () { return on && !reduced; },
+    audio: function () { return on ? audio() : null; },
+    isOn: function () { return on; },
   };
 })();

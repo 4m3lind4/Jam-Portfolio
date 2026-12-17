@@ -62,7 +62,9 @@ function layout({ config, root, title, description, body, head = "", scripts = "
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Schibsted+Grotesk:wght@500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="${root}styles.css">
+${head.includes("fonts.googleapis.com/css2?family=DM+Sans") ? "" : MENU_FONTS}
 ${head}
+<link rel="stylesheet" href="${root}menu-phone.css">
 </head>
 <body${bodyClass ? ` class="${bodyClass}"` : ""}>
 <a class="skip" href="#main">Skip to content</a>
@@ -70,7 +72,9 @@ ${head}
   <a class="wordmark" href="${root}"><img src="${root}jam-logo.webp" alt="${esc(config.name)}, home" width="44" height="44"></a>
   <nav aria-label="Main">
     ${config.about ? `<a href="${root}about/"${current === "about" ? ` aria-current="page"` : ""}>About</a>` : ""}
+    ${config.about ? `<a href="${root}about/#resume">Resume</a>` : ""}
     <a href="${root}#welcome"${current === "projects" ? ` aria-current="page"` : ""}>Projects</a>
+    <a class="nav-ask" href="${root}#ask">Questions</a>
     ${contact.length ? `<a href="${root}#contact">Contact</a>` : ""}
   </nav>
 </header>
@@ -92,10 +96,41 @@ ${
     document.querySelectorAll("video[autoplay]").forEach(function (v) { v.pause(); v.removeAttribute("autoplay"); v.controls = true; });
   }
 </script>
+${menuPhone(config, root)}
 ${scripts}
+<script type="module" src="${root}menu-phone.js"></script>
 </body>
 </html>
 `;
+}
+
+// Jam's phone, in the corner of the restaurant once you reach the menu. Tap
+// it (or her speech bubble) and it comes up close, open on a chat with her.
+// static/menu-phone.js draws it in 3D and runs the chat.
+function menuPhone(config, root = "") {
+  const p = config.menu.phone || {};
+  return `<aside class="jam-phone" aria-label="Text ${esc(config.name)}" data-email="${esc(config.links.email || "")}" data-greeting="${esc(p.greeting || "")}">
+  <div class="jp-bubble bubble">
+    <p class="talk-text">${esc(p.bubble || "Feel free to text me any question!")}</p>
+    <button class="jp-bubble-close" type="button" aria-label="Dismiss">×</button>
+  </div>
+  <button class="jp-open" type="button" aria-haspopup="dialog" aria-controls="jp-chat"><span class="jp-flat" aria-hidden="true"></span><span class="visually-hidden">Text ${esc(config.name)}</span></button>
+  <div class="jp-scrim" aria-hidden="true"></div>
+  <div class="jp-chat" id="jp-chat" role="dialog" aria-modal="true" aria-labelledby="jp-title" hidden>
+    <div class="jp-status" aria-hidden="true"><span>9:41</span><span class="jp-island"></span><span class="jp-bars"></span></div>
+    <div class="jp-head">
+      <button class="jp-back" type="button" aria-label="Close messages"><span aria-hidden="true">‹</span></button>
+      <img class="jp-avatar" src="${root}about/room/caller-avatar.png" alt="" width="420" height="420">
+      <div><p class="jp-name" id="jp-title">${esc(config.name)}</p><p class="jp-sub">Ask me anything</p></div>
+    </div>
+    <ol class="jp-log" aria-live="polite"></ol>
+    <form class="jp-form">
+      <label class="visually-hidden" for="jp-input">Message to ${esc(config.name)}</label>
+      <input id="jp-input" type="text" autocomplete="off" placeholder="Message" maxlength="500">
+      <button class="jp-send" type="submit" aria-label="Send"><span aria-hidden="true">↑</span></button>
+    </form>
+  </div>
+</aside>`;
 }
 
 export function homePage({ config, menu }) {
@@ -158,36 +193,19 @@ ${MENU_FONTS}
   return layout({ config, root: "", title: config.title, description: config.intro, body, head, scripts, bodyClass: "page-home", footer: false, current: "projects" });
 }
 
-// Hide what the sauce animation will reveal before first paint. If sauce.js
-// never runs, the page is shown as normal once it has loaded.
-const SAUCE_HEAD = `
-<script>
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    document.documentElement.classList.add("sauce-on");
-    addEventListener("load", function () { if (!window.__sauceRan) document.documentElement.classList.remove("sauce-on"); });
-  }
-</script>`;
-
 export function aboutPage({ config, aboutHtml }) {
-  const sauce = aboutHtml.includes('class="sauce"');
   return layout({
     config,
     root: "../",
     title: `${config.about.heading} | ${config.title}`,
     description: config.intro,
     body: aboutHtml,
-    head: `${MENU_FONTS}
-<link rel="stylesheet" href="../about.css">${sauce ? SAUCE_HEAD : ""}
-<script>
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    document.documentElement.classList.add("folder-on");
-    addEventListener("load", function () { if (!window.__folderRan) document.documentElement.classList.remove("folder-on"); });
-  }
-</script>`,
+    head: `<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Allura&family=Margarine&family=Cedarville+Cursive&family=Outfit:wght@200;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../about.css">
+<script>document.documentElement.classList.add("room-js");</script>`,
     scripts: `<script src="../talk.js"></script>
-<script src="../vendor/gsap.min.js"></script>
-<script src="../vendor/ScrollTrigger.min.js"></script>
-${sauce ? `<script src="../sauce.js"></script>\n` : ""}<script src="../about.js"></script>\n<script src="../ride.js"></script>`,
+<script src="../about.js"></script>
+<script type="module" src="../room3d.js"></script>`,
     bodyClass: "page-about",
     footer: false,
     current: "about",

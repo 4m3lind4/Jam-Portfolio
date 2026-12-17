@@ -139,7 +139,7 @@ export function buildMenu(config, projects) {
     <p class="filler-line anim">More on the way.</p>
   </div>`;
 
-  const lines = projects.map((p) => ({ title: p.title, value: price(p.slug) }));
+  const lines = projects.map((p) => ({ title: p.title, slug: p.slug, value: price(p.slug) }));
   const subtotal = lines.reduce((a, l) => a + l.value, 0);
   const gst = subtotal / 11;
   const b = m.bill;
@@ -153,7 +153,8 @@ export function buildMenu(config, projects) {
   </div>
   <hr class="r-rule anim">
   ${lines
-    .map((l) => `<div class="r-row anim"><span class="q">1</span><span class="l">${esc(l.title)}</span><span class="v">${l.value.toFixed(2)}</span></div>`)
+    // Each line on the bill opens its project.
+    .map((l) => `<a class="r-row r-item anim" href="projects/${esc(l.slug)}/" target="_top"><span class="q">1</span><span class="l">${esc(l.title)}</span><span class="v">${l.value.toFixed(2)}</span></a>`)
     .join("")}
   <hr class="r-rule anim">
   <div class="r-row anim"><span class="q"></span><span class="l">Includes GST</span><span class="v">${gst.toFixed(2)}</span></div>

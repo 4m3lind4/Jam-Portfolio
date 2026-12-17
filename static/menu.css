@@ -481,6 +481,10 @@
 .menu-section .r-row .q { width: 1.4em; opacity: 0.6; flex: none; }
 .menu-section .r-row .l { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-section .r-row .v { flex: none; }
+.menu-section .r-item { color: inherit; text-decoration: none; margin: 0 -0.4em; padding: 0 0.4em; border-radius: 3px; transition: background-color 0.15s, color 0.15s; }
+.menu-section .r-item .l { text-decoration: underline; text-decoration-color: rgba(44, 7, 20, 0.28); text-underline-offset: 0.18em; }
+.menu-section .r-item:hover, .menu-section .r-item:focus-visible { background: rgba(194, 48, 107, 0.1); color: var(--jam-pink); }
+.menu-section .r-item:hover .l { text-decoration-color: currentColor; }
 .menu-section .r-row.total { font-weight: 700; font-size: 1.16em; letter-spacing: 0.02em; }
 .menu-section .r-note { text-align: center; opacity: 0.75; font-size: 0.86em; letter-spacing: 0.02em; margin: 0.2em 0 0; }
 .menu-section .r-spaced { margin-top: 0.6em; letter-spacing: 0.3em; text-indent: 0.3em; }

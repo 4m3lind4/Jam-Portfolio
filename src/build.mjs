@@ -2,6 +2,11 @@
 //   npm run build        -> real Notion data (needs NOTION_TOKEN and NOTION_DATA_SOURCE_ID)
 //   npm run build:mock   -> sample data from fixtures/, no Notion access needed
 import { mkdir, rm, writeFile, readFile, copyFile, cp } from "node:fs/promises";
+
+// Every build stamps the site's own stylesheets and scripts with a version, so
+// browsers never pair fresh pages with yesterday's cached CSS or JS.
+const VERSION = Date.now().toString(36);
+const bust = (html) => html.replace(/((?:href|src)="(?!https?:|\/\/)[^"?#]*\.(?:css|js))"/g, `$1?v=${VERSION}"`);
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,23 +74,8 @@ async function main() {
   for (const file of ["gsap.min.js", "ScrollTrigger.min.js"]) {
     await copyFile(path.join(ROOT, "node_modules/gsap/dist", file), path.join(DIST, "vendor", file));
   }
-
-  // About the Chef is optional: if Notion can't be read, the rest still builds
-  // and the header leaves out the About link.
-  let aboutHtml = "";
-  if (config.about?.pageId) {
-    try {
-      const blocks = await source.getBlocks(config.about.pageId);
-      const rows = config.about.resumeDataSourceId
-        ? (await source.queryResume(config.about.resumeDataSourceId)).map(toResumeRow)
-        : [];
-      const prefixAsset = async (url, kind) => fromRoot(await asset(url, kind), "../");
-      aboutHtml = await buildAbout(config, { blocks, rows }, prefixAsset, "../");
-    } catch (err) {
-      console.warn(`Skipped About the Chef: ${err.message}`);
-    }
-  }
-  const site = { ...config, about: aboutHtml ? config.about : null };
+  // three.js, for the About page's living room.
+  await copyFile(path.join(ROOT, "node_modules/three/build/three.module.min.js"), path.join(DIST, "vendor", "three.module.min.js"));
 
   const pages = await source.queryProjects();
   const projects = pages.map(toProject);
@@ -101,6 +91,23 @@ async function main() {
     p.coverPath = await asset(p.covers[0]);
   }
 
+  // About the Chef is optional: if Notion can't be read, the rest still builds
+  // and the header leaves out the About link.
+  let aboutHtml = "";
+  if (config.about?.pageId) {
+    try {
+      const blocks = await source.getBlocks(config.about.pageId);
+      const rows = config.about.resumeDataSourceId
+        ? (await source.queryResume(config.about.resumeDataSourceId)).map(toResumeRow)
+        : [];
+      const prefixAsset = async (url, kind) => fromRoot(await asset(url, kind), "../");
+      aboutHtml = await buildAbout(config, { blocks, rows, projects: projects.map((p) => ({ ...p, cover: p.coverPath })) }, prefixAsset, "../");
+    } catch (err) {
+      console.warn(`Skipped About the Chef: ${err.message}`);
+    }
+  }
+  const site = { ...config, about: aboutHtml ? config.about : null };
+
   for (const [i, p] of projects.entries()) {
     const blocks = await source.getBlocks(p.id);
     const prefixAsset = async (url, kind) => fromRoot(await asset(url, kind), "../../");
@@ -114,17 +121,17 @@ async function main() {
       : projectPage({ ...page, contentHtml: await renderBlocks(blocks, prefixAsset) });
     const dir = path.join(DIST, "projects", p.slug);
     await mkdir(dir, { recursive: true });
-    await writeFile(path.join(dir, "index.html"), html);
+    await writeFile(path.join(dir, "index.html"), bust(html));
   }
 
   const homeProjects = projects.map((p) => ({ ...p, cover: p.coverPath }));
   const menu = buildMenu(config, homeProjects);
 
   const home = homePage({ config: site, projects: homeProjects, menu });
-  await writeFile(path.join(DIST, "index.html"), home);
+  await writeFile(path.join(DIST, "index.html"), bust(home));
   if (aboutHtml) {
     await mkdir(path.join(DIST, "about"), { recursive: true });
-    await writeFile(path.join(DIST, "about", "index.html"), aboutPage({ config: site, aboutHtml }));
+    await writeFile(path.join(DIST, "about", "index.html"), bust(aboutPage({ config: site, aboutHtml })));
   }
   await writeFile(path.join(DIST, ".nojekyll"), "");
 
