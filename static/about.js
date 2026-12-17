@@ -293,6 +293,7 @@
       listenLine.textContent = (bg.line + 1) + " of " + STEPS + " · " + script[bg.line].title;
       listenToggle.setAttribute("aria-label", bg.audio.paused ? "Play" : "Pause");
       listen.classList.toggle("is-paused", bg.audio.paused);
+      listen.querySelector(".listen-next").disabled = bg.line >= STEPS - 1;
     }
     tMark(bg ? bg.line : -1);
     tSet(!!bg && !bg.audio.paused);
@@ -327,6 +328,41 @@
     if (bg.audio.paused) { hush(); bg.audio.play(); } else bg.audio.pause();
   }
   listenToggle.addEventListener("click", bgToggle);
+  // Back a line (or to the start of this one, if she's a few seconds in), and on.
+  listen.querySelector(".listen-prev").addEventListener("click", function () {
+    if (!bg) return;
+    if (bg.audio.currentTime > 3 || bg.line === 0) { bg.audio.currentTime = 0; if (bg.audio.paused) bgToggle(); }
+    else bgStart(bg.line - 1);
+  });
+  listen.querySelector(".listen-next").addEventListener("click", function () {
+    if (bg && bg.line < STEPS - 1) bgStart(bg.line + 1);
+  });
+  // Drag it anywhere in the room (it stays where you leave it).
+  (function () {
+    var drag = null;
+    listen.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || e.target.closest("button")) return;
+      var r = listen.getBoundingClientRect();
+      drag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height,
+        k: r.width / listen.offsetWidth || 1, o: listen.offsetParent.getBoundingClientRect(), b: room.getBoundingClientRect() };
+      listen.setPointerCapture(e.pointerId);
+      listen.classList.add("is-dragging");
+      e.preventDefault();
+    });
+    listen.addEventListener("pointermove", function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var x = Math.max(drag.b.left + 8, Math.min(e.clientX - drag.dx, Math.min(drag.b.right, innerWidth) - drag.w - 8));
+      var y = Math.max(drag.b.top + 8, Math.min(e.clientY - drag.dy, Math.min(drag.b.bottom, innerHeight) - drag.h - 8));
+      listen.style.left = (x - drag.o.left) / drag.k + "px";
+      listen.style.top = (y - drag.o.top) / drag.k + "px";
+      listen.style.bottom = "auto";
+      listen.style.transform = "none";
+      listen.style.animation = "none";
+    });
+    function end(e) { if (drag && e.pointerId === drag.id) { drag = null; listen.classList.remove("is-dragging"); } }
+    listen.addEventListener("pointerup", end);
+    listen.addEventListener("pointercancel", end);
+  })();
   listen.querySelector(".listen-stop").addEventListener("click", bgStop);
   listen.querySelector(".listen-call").addEventListener("click", function () { go("call", { focus: true }); });
   function explore() {
@@ -340,6 +376,11 @@
   // Clicking anywhere off the phone (and off any button) during the call
   // puts it down too, and she keeps talking.
   room.addEventListener("click", function (e) {
+    // Off the pamphlet or the file: put it back down.
+    if (view === "pamphlet" || view === "file") {
+      if (!e.defaultPrevented && !e.target.closest(".pamphlet-open, .file, .nav-pill, button, a, input, .listen, .site-header, .laptop-tip, .jam-phone")) go("room", { focus: true });
+      return;
+    }
     if (view !== "call" || step < 1 || e.defaultPrevented) return;
     if (e.target.closest(".phone, button, a, input, .listen, .site-header, .laptop-tip")) return;
     explore();

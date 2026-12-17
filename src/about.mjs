@@ -327,7 +327,7 @@ export async function buildAbout(config, { rows, projects = [] }, asset, root = 
         <h2 id="pamphlet-title" tabindex="-1">${esc(call.name)}’s project pamphlet</h2>
       </div>
       ${pamphletHtml}
-      <a class="nav-pill nav-pill--back" href="#about" data-go="room"><span aria-hidden="true">←</span> Back to room</a>
+      <a class="nav-pill nav-pill--back visually-hidden" href="#about" data-go="room">Back to room</a>
     </div>
 
     <!-- Jam's file, the résumé. -->
@@ -349,7 +349,7 @@ export async function buildAbout(config, { rows, projects = [] }, asset, root = 
         <div class="file-tabs" role="tablist" aria-label="Resume sections">${tabs}</div>
       </div>
       ${a.resumePdf ? `<a class="nav-pill nav-pill--pdf" href="${esc(a.resumePdf)}" rel="noopener">Download PDF resume</a>` : ""}
-      <a class="nav-pill nav-pill--back" href="#about" data-go="room"><span aria-hidden="true">←</span> Back to room</a>
+      <a class="nav-pill nav-pill--back visually-hidden" href="#about" data-go="room">Back to room</a>
     </div>
 
     <!-- The car outside the window. -->
@@ -372,9 +372,12 @@ export async function buildAbout(config, { rows, projects = [] }, asset, root = 
   <div class="room-scrim" aria-hidden="true"></div>
   <!-- Jam still talking while you look around. -->
   <div class="listen" role="region" aria-label="Jam talking" hidden>
+    <span class="listen-grip" aria-hidden="true"></span>
     <img class="listen-face" src="${root}${ROOM}caller-avatar.png" alt="" width="40" height="40">
     <p class="listen-text"><strong>${esc(call.name)}</strong> <span class="listen-line"></span></p>
+    <button class="listen-prev" type="button" aria-label="Previous line"><span aria-hidden="true"></span></button>
     <button class="listen-toggle" type="button" aria-label="Pause"><span aria-hidden="true"></span></button>
+    <button class="listen-next" type="button" aria-label="Next line"><span aria-hidden="true"></span></button>
     <button class="listen-call" type="button">Back to call</button>
     <button class="listen-stop" type="button" aria-label="Stop listening"><span aria-hidden="true">×</span></button>
   </div>

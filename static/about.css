@@ -374,6 +374,15 @@
 .listen-toggle { position: relative; width: 34px; height: 34px; background: #ff4f8b; }
 .listen-toggle span { position: absolute; left: 12px; top: 11px; width: 4px; height: 12px; border-left: 3.5px solid #fff; border-right: 3.5px solid #fff; box-sizing: content-box; width: 3px; left: 10.5px; }
 .listen.is-paused .listen-toggle span { left: 13px; top: 10px; width: 0; height: 0; border-style: solid; border-width: 7px 0 7px 11px; border-color: transparent transparent transparent #fff; }
+.listen { cursor: grab; touch-action: none; user-select: none; }
+.listen.is-dragging { cursor: grabbing; box-shadow: 0 14px 36px #00000066; }
+.listen-grip { width: 6px; height: 18px; margin-left: 4px; background: radial-gradient(circle, #f6c5d5 1.2px, transparent 1.6px) 0 0 / 6px 6px; opacity: 0.7; }
+.listen-prev, .listen-next { position: relative; width: 30px; height: 30px; background: transparent; color: #f6c5d5; }
+.listen-prev:hover, .listen-next:hover { background: #ffffff1a; color: #fff; }
+.listen-prev:disabled, .listen-next:disabled { opacity: 0.35; }
+.listen-prev span, .listen-next span { position: absolute; left: 50%; top: 50%; width: 14px; height: 12px; transform: translate(-50%, -50%); background: currentColor; }
+.listen-prev span { clip-path: polygon(0 0, 2px 0, 2px 100%, 0 100%, 0 0, 100% 0, 2px 50%, 100% 100%, 100% 0); clip-path: path("M0 0h2.4v12H0zM14 0v12L3 6z"); }
+.listen-next span { clip-path: path("M0 0v12l11-6zM11.6 0H14v12h-2.4z"); }
 .listen-call { padding: 10px 14px; background: #fbe0e8; color: #45182c; }
 .listen-call:hover { background: #fff; }
 .listen-stop { width: 30px; height: 30px; background: transparent; color: #f6c5d5; font-size: 22px !important; }
@@ -497,7 +506,8 @@
 .dish { display: flex; flex-direction: column; align-items: center; width: 100%; color: inherit; text-decoration: none; border-radius: 6px; }
 .dish > span { display: flex; }
 .dish-pic img { display: block; width: auto; height: auto; max-width: 92px; max-height: 101.357px; border-radius: 5.397px; }
-.dish-pic--cover img { width: 130px; height: 98px; max-width: none; max-height: none; object-fit: cover; }
+/* A project's own cover (SwipeShop's phone GIF): the whole of it, not cropped. */
+.dish-pic--cover img { width: auto; height: auto; max-width: 130px; max-height: 101.357px; object-fit: contain; }
 .dish-head { align-self: stretch; align-items: center; gap: 2.2px; margin-top: 4px; }
 .dish-icon { height: 15px; width: auto; border-radius: 2.131px; }
 .dish-title { font: 500 11.365px/normal Outfit, sans-serif; color: #560727; transition: color 0.15s; }
@@ -808,6 +818,9 @@
 }
 .room-map > .is-shown { opacity: 1; visibility: visible; transition: opacity 0.35s, visibility 0s; }
 .room-map > .is-shown :is(button, a) { pointer-events: auto; }
+/* The open file and pamphlet catch taps all over, so a tap on them isn't
+   taken as a tap off them (which puts them down). */
+.room-map > .is-shown:is(.file, .pamphlet-open) { pointer-events: auto; }
 .room-map .phone { box-shadow: none; }
 .room-map .pamphlet-open { transform: none; box-shadow: none; }
 /* The answer button is small on the table: give it a generous hit area. */
