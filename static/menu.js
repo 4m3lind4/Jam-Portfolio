@@ -395,6 +395,7 @@
   let smooth = 0;
   let raw = 0;
   let running = false;
+  let lastPage = null;
 
   // A page turn takes this much of a screen of scroll (menu.css sizes the
   // section to match); arriving and leaving still take a whole one.
@@ -412,6 +413,12 @@
     smooth += (raw - smooth) * (REDUCED ? 1 : 0.14);
     if (Math.abs(raw - smooth) < 0.0005) smooth = raw;
     render(withRests(smooth));
+    // A page rustles as each turn gets under way (in either direction).
+    const page = Math.floor(smooth);
+    if (page !== lastPage) {
+      if (lastPage !== null && page >= -1 && page < SHEETS && window.JamTalk && JamTalk.paper) JamTalk.paper("flip", 0.45);
+      lastPage = page;
+    }
     if (Math.abs(raw - smooth) > 0.0004) requestAnimationFrame(frame);
     else running = false;
   }

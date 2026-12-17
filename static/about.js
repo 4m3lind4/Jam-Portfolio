@@ -481,7 +481,10 @@
   // ---- Jam's file
   var tabs = file ? [].slice.call(file.querySelectorAll(".file-tab")) : [];
   function openFile(open) {
-    if (file) file.classList.toggle("is-open", open);
+    if (!file) return;
+    // Opening the cover in your hands: a page's worth of rustle.
+    if (open && !file.classList.contains("is-open") && view === "file" && window.JamTalk && JamTalk.paper) JamTalk.paper("flip", 0.4);
+    file.classList.toggle("is-open", open);
   }
   // The file reads like a book: the section you're on is the right-hand
   // page, and the one before it lies on the left. Moving on slides the right
@@ -524,6 +527,7 @@
     if (to === from) return;
     settle();
     current = to;
+    if (window.JamTalk && JamTalk.paper) JamTalk.paper("flip");
     var open = file.classList.contains("is-open");
     if (!left || reduced || !open) {
       showRight(to);
@@ -701,6 +705,9 @@
     var parts = String(target).split(":");
     var next = parts[0];
     var was = view;
+    // Paper rustles as the résumé or pamphlet is picked up or put down.
+    var PAPERY = { file: 1, pamphlet: 1 };
+    if (next !== was && (PAPERY[next] || PAPERY[was]) && window.JamTalk && JamTalk.paper) JamTalk.paper("pickup");
     if (next === "call") {
       var i = bg ? bg.line + 1 : parts[1] != null ? +parts[1] : answered ? Math.max(step, 1) : 0;
       i = Math.max(0, Math.min(STEPS, i));

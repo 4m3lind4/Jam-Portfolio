@@ -10,6 +10,8 @@
   // Reduced motion starts quiet (the talking is a motion effect too), but the
   // switch is still there for anyone who wants the sound.
   var on = !reduced;
+  // Recorded sound effects live in sounds/, beside this script.
+  var SOUNDS = document.currentScript ? new URL("sounds/", document.currentScript.src).href : "sounds/";
   try { var saved = localStorage.getItem(KEY); if (saved) on = saved === "on"; } catch (e) {}
 
   function audio() {
@@ -20,6 +22,44 @@
     }
     if (ctx.state === "suspended") ctx.resume();
     return ctx;
+  }
+
+  // ---- Paper sounds: short clips cut from one recording of paper fluttering.
+  var PAPER = { pickup: ["paper-pickup"], flip: ["paper-flip-1", "paper-flip-2", "paper-flip-3"] };
+  var buffers = {};
+  var lastFlip = -1;
+  var lastAt = 0;
+  function load(name) {
+    if (!buffers[name]) {
+      var ac = audio();
+      buffers[name] = fetch(SOUNDS + name + ".m4a")
+        .then(function (r) { return r.arrayBuffer(); })
+        .then(function (b) { return new Promise(function (ok, no) { ac.decodeAudioData(b, ok, no); }); })
+        .catch(function () { delete buffers[name]; return null; });
+    }
+    return buffers[name];
+  }
+  function paper(kind, volume) {
+    if (!on || !PAPER[kind]) return;
+    var ac = audio();
+    if (!ac) return;
+    var now = performance.now();
+    if (now - lastAt < 90) return; // a burst of turns: one rustle, not a crackle
+    lastAt = now;
+    var takes = PAPER[kind];
+    var i = Math.floor(Math.random() * takes.length);
+    if (takes.length > 1 && i === lastFlip) i = (i + 1) % takes.length;
+    if (kind === "flip") lastFlip = i;
+    load(takes[i]).then(function (buf) {
+      if (!buf || ac.state !== "running" || !on) return;
+      var src = ac.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = 0.92 + Math.random() * 0.16;
+      var g = ac.createGain();
+      g.gain.value = volume == null ? 0.5 : volume;
+      src.connect(g).connect(ac.destination);
+      src.start();
+    });
   }
 
   // One syllable: a short sliding tone through a vowel-ish filter.
@@ -169,5 +209,8 @@
     // Other sounds on the page share the switch and the audio context.
     audio: function () { return on ? audio() : null; },
     isOn: function () { return on; },
+    // Paper: "pickup" (picking something up or putting it down) or "flip"
+    // (a page turning; one of a few takes, so it doesn't repeat).
+    paper: paper,
   };
 })();
