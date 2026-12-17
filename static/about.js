@@ -271,6 +271,15 @@
       requestAnimationFrame(follow);
     })();
     if (a.paused) a.play().catch(function () { if (voice === a) { voice = null; t.play(); } });
+    warm(i);
+  }
+  // Fetch the next line's recording while this one plays, so it starts at once.
+  var warmed = {};
+  function warm(line) {
+    var next = script[line];
+    if (!next || !next.audio || warmed[line]) return;
+    warmed[line] = new Audio(next.audio);
+    warmed[line].preload = "auto";
   }
 
   // ---- Jam talking while you look around: her recordings one after
@@ -311,6 +320,7 @@
     // The last line: her car pulls up outside, as at the end of the call.
     if (line === STEPS - 1 && !parked) park({ honk: 2600 });
     if (a.paused) a.play().catch(function () { bgShow(); });
+    warm(line + 1);
     bgShow();
   }
   // Hand her back (to the call); she keeps talking there.
@@ -366,6 +376,8 @@
   listen.querySelector(".listen-stop").addEventListener("click", bgStop);
   listen.querySelector(".listen-call").addEventListener("click", function () { go("call", { focus: true }); });
   function explore(stay) {
+    // Already handed over (the same click can arrive twice): just look round.
+    if (!voice && bg) { if (!stay) go("room", { focus: true }); return; }
     var a = voice;
     voice = null; // so leaving the call doesn't stop her
     if (a && !a.ended) bgStart(step - 1, a);
@@ -382,7 +394,10 @@
   room.addEventListener("click", function () { clickFrom = view; }, true);
   room.addEventListener("click", function (e) {
     // Something else on the table was picked up mid-call: she keeps talking.
-    if (clickFrom === "call" && view !== "call") { if (step >= 1) explore(true); return; }
+    if (clickFrom === "call" && view !== "call") {
+      if (step >= 1 && !e.target.closest("button, a")) explore(true);
+      return;
+    }
     if (clickFrom !== view) return;
     // Off the pamphlet or the file: put it back down.
     if (view === "pamphlet" || view === "file") {
@@ -484,6 +499,8 @@
     if (!file) return;
     // Opening the cover in your hands: a page's worth of rustle.
     if (open && !file.classList.contains("is-open") && view === "file" && window.JamTalk && JamTalk.paper) JamTalk.paper("flip", 0.4);
+    // Opening the cover: the left page waits for it again.
+    if (open && !file.classList.contains("is-open") && left) left.classList.remove("is-now");
     file.classList.toggle("is-open", open);
   }
   // The file reads like a book: the section you're on is the right-hand
@@ -500,14 +517,23 @@
     ["id", "role", "aria-labelledby", "hidden"].forEach(function (a) { s.removeAttribute(a); });
     return s.outerHTML;
   }
-  function setLeft(i) {
+  // now: a page turn, so the left page shows at once (opening the cover, it
+  // waits for the cover to get out of the way).
+  function setLeft(i, now) {
     if (!left) return;
+    left.classList.toggle("is-now", !!now);
     left.innerHTML = copyOf(i);
     left.classList.toggle("has-sheet", i >= 0);
     left.scrollTop = 0;
   }
-  function showRight(i) {
-    tabs.forEach(function (t, k) { sheetEl(k).hidden = k !== i; });
+  // quiet: the page is already there (a turned page just landed on it), so
+  // it doesn't slide in again.
+  function showRight(i, quiet) {
+    tabs.forEach(function (t, k) {
+      var s = sheetEl(k);
+      s.hidden = k !== i;
+      s.classList.toggle("is-quiet", k === i && !!quiet);
+    });
     paper.scrollTop = 0;
   }
   function settle() {
@@ -540,15 +566,16 @@
     el.setAttribute("aria-hidden", "true");
     // The sheet that moves: the right page going left, or the left page
     // coming back to the right.
-    el.innerHTML = '<div class="file-leaf-face">' + copyOf(forward ? from : from - 1) + "</div>";
+    // (Back several sections at once, it's the one you're going to.)
+    el.innerHTML = '<div class="file-leaf-face">' + copyOf(forward ? from : to) + "</div>";
     file.appendChild(el);
     if (forward) {
       // The new page is already underneath; the left one changes on landing.
       showRight(to);
-      leaf = { el: el, done: function () { setLeft(to - 1); } };
+      leaf = { el: el, done: function () { setLeft(to - 1, true); } };
     } else {
-      setLeft(to - 1);
-      leaf = { el: el, done: function () { showRight(to); } };
+      setLeft(to - 1, true);
+      leaf = { el: el, done: function () { showRight(to, true); } };
     }
     el.addEventListener("animationend", settle);
   }
@@ -592,9 +619,14 @@
   }
   var parkHonk = null;
   // The car parks outside and stays there, whichever view you go to.
+  var looked = {};
+  function hintCar() {
+    room.classList.toggle("hint-car", parked && !looked.car && !!(looked.phone && looked.file && looked.pamphlet));
+  }
   function park(how) {
     if (parked) return;
     parked = true;
+    hintCar();
     room.classList.add("is-car-parked", "is-car-here");
     room.querySelectorAll(".hit--car").forEach(function (b) { b.disabled = false; });
     if (how && how.honk != null) parkHonk = setTimeout(honk, reduced ? 0 : how.honk);
@@ -724,6 +756,11 @@
       else setTimeout(function () { if (view !== "file") openFile(false); }, 600);
     }
     view = next;
+    // Looked at all three things on the table? Then point out the car.
+    if (next === "file" || next === "pamphlet") looked[next] = true;
+    if (next === "call" && answered || next === "transcript") looked.phone = true;
+    if (next === "pickup") looked.car = true;
+    hintCar();
     room.setAttribute("data-view", next);
     markNav(next);
     if (next === "transcript") park();

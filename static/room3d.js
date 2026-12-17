@@ -132,6 +132,8 @@ async function start() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 30);
   const CAM = { pos: new THREE.Vector3(0, 1.02, 1.34), target: new THREE.Vector3(0, 0.37, 0.0) };
+  const lookAt = new THREE.Vector3();
+  const lookOff = new THREE.Vector3();
   scene.add(camera);
 
   // ---- the room picture, filling the window, with living light on it
@@ -978,16 +980,21 @@ async function start() {
     const view = JR.view();
     const answered = JR.answered();
 
-    // Parallax: the camera follows the pointer a little.
+    // Looking round: the pointer turns your head a little (the camera stays
+    // put and only its aim moves), so the table and the room behind it move
+    // together, as they would if you glanced across.
     pointer.sx += (pointer.nx - pointer.sx) * Math.min(1, dt * 3);
     pointer.sy += (pointer.ny - pointer.sy) * Math.min(1, dt * 3);
-    camera.position.copy(CAM.pos).add(tmpV.set(pointer.sx * 0.03, -pointer.sy * 0.015, 0));
-    camera.lookAt(CAM.target);
+    camera.position.copy(CAM.pos);
+    camera.lookAt(lookAt.copy(CAM.target).add(lookOff.set(pointer.sx * 0.012, -pointer.sy * 0.006, 0)));
     camera.updateMatrixWorld();
+    // Where the middle of the table has moved to on screen: the room picture
+    // moves by just as much, so nothing slides against anything else.
+    const [mx, my] = project(CAM.target);
 
-    // The backdrop: fills the window, a touch of opposite parallax.
-    bd.x = (W - 1512 * bd.scale) / 2 - pointer.sx * 8;
-    bd.y = (H - 982 * bd.scale) * 0.42 - pointer.sy * 5;
+    // The backdrop: fills the window, and turns with your head.
+    bd.x = (W - 1512 * bd.scale) / 2 + (mx - W / 2);
+    bd.y = (H - 982 * bd.scale) * 0.42 + (my - H / 2);
     const u = backdropMat.uniforms;
     u.uScale.value = bd.scale;
     u.uOff.value.set(bd.x, bd.y);
@@ -1094,14 +1101,21 @@ async function start() {
     if (focused === "car" && !JR.parked()) hovered = null;
     room.classList.toggle("is-pointing", !!hovered);
     // What Jam's talking about glows, pulsing, while you look round the room.
-    const glowing = view === "room" ? ["file", "pamphlet", "car"].filter((k) => room.classList.contains("mention-" + k) && hovered !== k) : [];
+    // The car, once you've looked at everything on the table: easy to miss
+    // out of the window, so it glows and says where it goes.
+    const hintCar = view === "room" && room.classList.contains("hint-car") && hovered !== "car";
+    const glowing = view === "room" ? ["file", "pamphlet", "car"].filter((k) => (room.classList.contains("mention-" + k) || (k === "car" && hintCar)) && hovered !== k) : [];
     const pulse = 0.6 + 0.4 * Math.sin(time * 4.2);
     const carTo = hovered === "car" ? 1 : glowing.includes("car") ? 0.45 + 0.55 * pulse : 0;
     u.uCarHover.value += (carTo - u.uCarHover.value) * Math.min(1, dt * 10);
     {
       const lab = label.car;
-      lab.classList.toggle("is-on", hovered === "car");
-      if (hovered === "car") {
+      const show = hovered === "car" || hintCar;
+      lab.classList.toggle("is-on", show);
+      lab.classList.toggle("is-button", hintCar);
+      lab.classList.toggle("is-hint", hintCar);
+      lab.tabIndex = hintCar ? 0 : -1;
+      if (show) {
         const [x, y] = stageToView(1175 + car.x, 236);
         const s = JR.layout().s;
         lab.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${Math.max(0.75, s).toFixed(3)})`;

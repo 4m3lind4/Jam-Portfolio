@@ -577,6 +577,7 @@
 .file.is-open .file-tabs { left: 795px; }
 /* Turning through the sections: each sheet slides in like a fresh page. */
 .file-sheet:not([hidden]) { animation: sheet-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.file-sheet.is-quiet { animation: none; }
 @keyframes sheet-in { from { opacity: 0; transform: translateX(16px); } }
 
 /* The left-hand page: the section before the one you're on. Moving on, the
@@ -586,6 +587,8 @@
 .file-left, .file-leaf-face { padding: 23px; border-radius: 2px; background: #f9f7ec; color: #42172b; box-shadow: 0 2px 6px #4b122b1f; }
 .file-left { left: 17.5px; overflow: auto; scrollbar-width: thin; scrollbar-color: #d9a3b6 transparent; opacity: 0; visibility: hidden; }
 .file.is-open .file-left.has-sheet { opacity: 1; visibility: visible; transition: opacity 0.25s 0.45s, visibility 0s 0.45s; }
+/* After a page turn the left page is simply there: the turning page lands on it. */
+.file.is-open .file-left.has-sheet.is-now { transition: none; }
 .file-left .file-sheet, .file-leaf .file-sheet { animation: none; }
 .file-leaf { left: 411.5px; z-index: 2; animation: leaf-left 0.6s cubic-bezier(0.55, 0, 0.25, 1) both; pointer-events: none; }
 .file-leaf.is-back { animation-name: leaf-right; }
@@ -860,5 +863,10 @@
   background: url("about/room/label-pointer.svg") no-repeat center / 16px 10px;
 }
 .label3d.is-on { opacity: 1; }
+/* Pointing out the car: it bobs gently, and you can click it. */
+.label3d.is-hint { background: #ff4f8b; animation: label-hint 1.6s ease-in-out infinite; }
+.label3d.is-hint::after { width: 0; height: 0; margin-left: -8px; border: 8px solid transparent; border-top: 10px solid #ff4f8b; border-bottom: 0; background: none; }
+.label3d.is-hint::before { content: "→ "; }
+@keyframes label-hint { 0%, 100% { margin-top: 0; } 50% { margin-top: -6px; } }
 .label3d.is-button { pointer-events: auto; }
 .label3d:hover, .label3d:focus-visible { background: #5a1a33; }
