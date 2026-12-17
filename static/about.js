@@ -365,17 +365,25 @@
   })();
   listen.querySelector(".listen-stop").addEventListener("click", bgStop);
   listen.querySelector(".listen-call").addEventListener("click", function () { go("call", { focus: true }); });
-  function explore() {
+  function explore(stay) {
     var a = voice;
     voice = null; // so leaving the call doesn't stop her
     if (a && !a.ended) bgStart(step - 1, a);
     else bgStart(step < STEPS ? step : step - 1);
-    go("room", { focus: true });
+    if (!stay) go("room", { focus: true });
   }
-  room.querySelector(".call-explore").addEventListener("click", explore);
+  room.querySelector(".call-explore").addEventListener("click", function () { explore(); });
   // Clicking anywhere off the phone (and off any button) during the call
   // puts it down too, and she keeps talking.
+  // Note where you were when the click began: a click on the résumé or the
+  // pamphlet on the table picks it up (the 3D room does that) before this
+  // sees it, and that mustn't count as a click off it.
+  var clickFrom = view;
+  room.addEventListener("click", function () { clickFrom = view; }, true);
   room.addEventListener("click", function (e) {
+    // Something else on the table was picked up mid-call: she keeps talking.
+    if (clickFrom === "call" && view !== "call") { if (step >= 1) explore(true); return; }
+    if (clickFrom !== view) return;
     // Off the pamphlet or the file: put it back down.
     if (view === "pamphlet" || view === "file") {
       if (!e.defaultPrevented && !e.target.closest(".pamphlet-open, .file, .nav-pill, button, a, input, .listen, .site-header, .laptop-tip, .jam-phone")) go("room", { focus: true });
@@ -383,7 +391,11 @@
     }
     if (view !== "call" || step < 1 || e.defaultPrevented) return;
     if (e.target.closest(".phone, button, a, input, .listen, .site-header, .laptop-tip")) return;
-    explore();
+    // On the résumé, pamphlet or car behind the phone: go straight to it.
+    var k = window.JamRoom.pickAt ? window.JamRoom.pickAt(e.clientX, e.clientY) : null;
+    var to = { file: "file", pamphlet: "pamphlet", car: "pickup" }[k];
+    explore(!!to);
+    if (to) go(to, { focus: true });
   });
   bubbleText.parentNode.addEventListener("click", function () { if (talk && !voice) talk.finish(); });
 

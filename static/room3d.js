@@ -862,10 +862,12 @@ async function start() {
     return sx > Math.max(926, 950 + car.x) && sx < Math.min(1431, 1405 + car.x) && sy > 250 && sy < 425;
   }
   // What's under the pointer: only in the room itself, never in a close-up.
-  function pick(x = pointer.x, y = pointer.y) {
-    if (x == null || JR.view() !== "room") return null;
+  // through: the page has already decided the click is off the phone, so
+  // look straight through the call's screen at the table.
+  function pick(x = pointer.x, y = pointer.y, through = false) {
+    if (x == null || (!through && JR.view() !== "room")) return null;
     const under = document.elementFromPoint(x, y);
-    if (under !== canvas) return null;
+    if (!through && under !== canvas) return null;
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
     const hits = ray.intersectObjects([phone, file, pamphlet], true);
@@ -876,6 +878,8 @@ async function start() {
     }
     return overCar(x, y) ? "car" : null;
   }
+  // So the page can ask what's under a click the call's screen caught.
+  JR.pickAt = (x, y) => pick(x, y, true);
   canvas.addEventListener("click", (e) => {
     pointer.x = e.clientX; pointer.y = e.clientY; pointer.in = true;
     const k = pick(e.clientX, e.clientY);
