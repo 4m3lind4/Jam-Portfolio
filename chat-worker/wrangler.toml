@@ -9,11 +9,14 @@ ALLOWED_ORIGINS = "https://4m3lind4.github.io,http://localhost:3000"
 # Where the site publishes what the bot knows.
 CONTEXT_URL = "https://4m3lind4.github.io/Jam-Portfolio/bot-context.json"
 # Any Gemini model your free tier includes (check Google AI Studio).
-GEMINI_MODEL = "gemini-flash-latest"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 # Messages a day, per visitor and for the whole site. Each message costs two
 # KV writes, and the free plan allows 1,000 a day, so keep GLOBAL_DAILY <= 450.
 PER_IP_DAILY = "30"
 GLOBAL_DAILY = "300"
+# How hard the model thinks before answering: "low" is the fastest gemini-3.8-flash accepts. Set to ""
+# for a model that doesn't accept thinkingLevel.
+THINKING_LEVEL = "minimal"
 
 # A burst limit per visitor: 6 messages a minute.
 [[ratelimits]]

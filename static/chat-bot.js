@@ -17,7 +17,7 @@
         return { role: m.from === "you" ? "user" : "model", text: String(m.text).slice(0, MAX_LEN) };
       });
       var controller = new AbortController();
-      var timer = setTimeout(function () { controller.abort(); }, 20000);
+      var timer = setTimeout(function () { controller.abort(); }, 30000);
       try {
         var res = await fetch(endpoint, {
           method: "POST",

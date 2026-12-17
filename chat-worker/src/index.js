@@ -19,6 +19,7 @@ const MAX_MESSAGES = 10;
 const MAX_CHARS = 500;
 const MAX_BODY_BYTES = 8000;
 const MAX_OUTPUT_TOKENS = 700;
+const MODEL_TIMEOUT_MS = 25000;
 const CONTEXT_TTL_MS = 10 * 60 * 1000;
 
 const BUSY = "I've had a lot of messages today, so my phone's on a break! You can still reach me through the Contact links at the bottom of the page.";
@@ -77,21 +78,44 @@ export default {
       return json({ reply: BUSY }, 503);
     }
     const model = env.GEMINI_MODEL || "gemini-flash-latest";
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    const started = Date.now();
+    // Thinking makes replies slow and isn't needed for portfolio questions.
+    // THINKING_LEVEL ("minimal", "low"...) suits Gemini 3 models; set it to
+    // "" for a model that doesn't take it. If Gemini refuses it, ask once
+    // more without.
+    const ask = (thinking) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+      signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       body: JSON.stringify({
         system_instruction: { parts: [{ text: systemPrompt(context) }] },
         contents,
-        generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS, temperature: 0.6 },
+        generationConfig: {
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          temperature: 0.6,
+          ...(thinking ? { thinkingConfig: { thinkingLevel: thinking } } : {}),
+        },
       }),
     });
+    const level = env.THINKING_LEVEL ?? "low";
+    let res;
+    try {
+      res = await ask(level);
+      if (res.status === 400 && level) {
+        console.error("gemini 400 with thinkingLevel, retrying without", (await res.text()).slice(0, 300));
+        res = await ask("");
+      }
+    } catch (e) {
+      console.error("gemini", e.name, `${Date.now() - started}ms`);
+      return json({ reply: "Sorry, I'm a bit slow right now! Try me again in a moment?" }, 504);
+    }
     if (res.status === 429) return json({ reply: BUSY }, 429);
     if (!res.ok) {
       console.error("gemini", res.status, (await res.text()).slice(0, 500));
       return json({ reply: "Sorry, my phone's playing up. Try me again in a moment?" }, 502);
     }
     const data = await res.json();
+    console.log("gemini", data.modelVersion, `${Date.now() - started}ms`, JSON.stringify(data.usageMetadata || {}));
     const reply = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
     return json({ reply: reply || "Hmm, I'm not sure how to answer that one. Try asking about my projects or experience?" });
   },
