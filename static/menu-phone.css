@@ -1,0 +1,148 @@
+/* Jam's phone in the corner of the menu, and the chat it opens on
+   (static/menu-phone.js). */
+
+.jam-phone {
+  --jp-ink: #45182c;
+  --jp-cream: #fff2f5;
+  font-family: "DM Sans", "Helvetica Neue", Arial, sans-serif;
+}
+
+/* The 3D phone is drawn over the whole window, so it can fly from the
+   corner to the middle; the button is where you tap it in the corner. */
+.jp-canvas { position: fixed; inset: 0; z-index: 35; width: 100%; height: 100%; pointer-events: none; }
+.jam-phone.is-open .jp-canvas { z-index: 61; }
+
+.jp-open {
+  position: fixed;
+  z-index: 36;
+  right: clamp(14px, 2.4vw, 34px);
+  bottom: clamp(14px, 3vh, 30px);
+  width: clamp(66px, 7vw, 92px);
+  aspect-ratio: 0.47;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  opacity: 0;
+  transform: translateY(40px);
+  pointer-events: none;
+  transition: opacity 0.35s, transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.jam-phone.is-here .jp-open { opacity: 1; transform: none; pointer-events: auto; }
+.jam-phone.is-open .jp-open { pointer-events: none; }
+.jp-open:focus, .jp-open:focus-visible { outline: none; }
+
+/* Flat phone, without WebGL or with reduced motion. */
+.jp-flat { display: none; }
+.jam-phone.is-flat .jp-flat {
+  display: block;
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #613b52, #3e2338 53%, #1d141e);
+  box-shadow: 0 0 0 4px #e9b3c3, 0 12px 26px rgba(28, 4, 16, 0.5);
+}
+.jam-phone.is-flat .jp-flat::after { content: "💬"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 26px; }
+
+/* The speech bubble, beside the phone. */
+.jp-bubble {
+  position: fixed;
+  z-index: 37;
+  right: calc(clamp(14px, 2.4vw, 34px) + clamp(66px, 7vw, 92px) + 18px);
+  bottom: calc(clamp(14px, 3vh, 30px) + clamp(66px, 7vw, 92px) * 1.2);
+  width: min(17rem, calc(100vw - 9rem));
+  padding: 1rem 2.4rem 0.9rem 1.2rem;
+  border-radius: 1.4rem;
+  font: 700 1rem/1.4 "DM Sans", sans-serif;
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.7);
+  transform-origin: 100% 100%;
+  transition: opacity 0.3s, transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1), visibility 0s 0.4s;
+}
+.jp-bubble::after { right: -1.2rem; bottom: 0.9rem; width: 1.8rem; height: 1.4rem; clip-path: polygon(0 0, 100% 100%, 0 100%); }
+.jp-bubble p { margin: 0; }
+.jam-phone.is-bubbling.is-here .jp-bubble { opacity: 1; visibility: visible; transform: none; transition: opacity 0.3s, transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.jp-bubble-close {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.55rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(71, 11, 35, 0.08);
+  color: inherit;
+  font: 700 1rem/1 "DM Sans", sans-serif;
+}
+.jp-bubble-close:hover { background: rgba(71, 11, 35, 0.16); }
+
+/* Up close: the room dims behind the phone. */
+.jp-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(28, 8, 18, 0.62); backdrop-filter: blur(3px); opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
+.jam-phone.is-open .jp-scrim { opacity: 1; visibility: visible; transition: opacity 0.4s; }
+html.jp-locked { overflow: hidden; }
+
+/* ---- The chat: the phone's screen, 322.956 x 675.95 like the room's. ---- */
+.jp-chat {
+  position: fixed;
+  z-index: 62;
+  left: 0;
+  top: 0;
+  width: 322.956px;
+  height: 675.95px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 33px;
+  background: linear-gradient(180deg, #533448, #342337 49%, #1c1522);
+  color: #fff8fc;
+  transform-origin: 0 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s, visibility 0s 0.25s;
+}
+.jp-chat[hidden] { display: none; }
+.jp-chat.is-on { opacity: 1; visibility: visible; transition: opacity 0.25s; }
+/* Flat: the chat is the phone, in the middle of the window. */
+.jam-phone.is-flat .jp-chat {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(min(1, calc((100svh - 48px) / 676px)));
+  transform-origin: 50% 50%;
+  box-shadow: 0 0 0 8px #e9b3c3, 0 30px 60px rgba(0, 0, 0, 0.5);
+}
+.jam-phone.is-flat.is-open .jp-chat { opacity: 1; visibility: visible; transition: opacity 0.25s; }
+
+.jp-status { flex: none; position: relative; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; font: 700 12px/1 "DM Sans", sans-serif; }
+.jp-island { position: absolute; left: 50%; top: 9px; width: 90px; height: 25.5px; margin-left: -45px; border-radius: 13px; background: #140e15; }
+.jp-bars { width: 40px; height: 10px; border-radius: 3px; background: linear-gradient(90deg, #fff 0 60%, transparent 60% 64%, #fff 64% 76%, transparent 76%); opacity: 0.9; }
+
+.jp-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 14px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.jp-back { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: #fad5e7; font: 400 24px/1 "DM Sans", sans-serif; }
+.jp-back:hover { background: rgba(255, 255, 255, 0.2); }
+.jp-avatar { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(#eeb8d1, #a95783); object-fit: cover; }
+.jp-name { margin: 0; font: 700 15px/1.2 "DM Sans", sans-serif; }
+.jp-sub { margin: 0; font: 400 11.5px/1.3 "DM Sans", sans-serif; color: #fad5e7; opacity: 0.85; }
+
+.jp-log { flex: 1; margin: 0; padding: 14px 12px; list-style: none; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
+.jp-msg { max-width: 82%; padding: 8px 12px; border-radius: 17px; font: 400 13.5px/1.38 "DM Sans", sans-serif; overflow-wrap: anywhere; animation: jp-pop 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.jp-msg a { color: inherit; font-weight: 700; }
+.jp-msg--jam { align-self: flex-start; background: var(--jp-cream); color: var(--jp-ink); border-bottom-left-radius: 5px; }
+.jp-msg--you { align-self: flex-end; background: var(--jam-pink, #e5567a); color: #fff; border-bottom-right-radius: 5px; }
+.jp-typing { display: flex; gap: 4px; padding: 12px 14px; }
+.jp-typing span { width: 7px; height: 7px; border-radius: 50%; background: #b58aa0; animation: jp-dot 1s infinite; }
+.jp-typing span:nth-child(2) { animation-delay: 0.15s; }
+.jp-typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes jp-pop { from { opacity: 0; transform: translateY(6px) scale(0.96); } }
+@keyframes jp-dot { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+
+.jp-form { flex: none; display: flex; gap: 8px; align-items: center; padding: 10px 12px 26px; }
+.jp-form input { flex: 1; min-width: 0; height: 36px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 18px; background: rgba(255, 255, 255, 0.08); color: #fff; font: 400 13.5px/1 "DM Sans", sans-serif; }
+.jp-form input::placeholder { color: rgba(250, 213, 231, 0.6); }
+.jp-form input:focus { outline: none; border-color: #fad5e7; }
+.jp-send { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--jam-pink, #e5567a); color: #fff; font: 700 17px/1 "DM Sans", sans-serif; }
+.jp-send:hover { filter: brightness(1.08); }
+
+@media (prefers-reduced-motion: reduce) {
+  .jp-msg, .jp-typing span { animation: none; }
+}

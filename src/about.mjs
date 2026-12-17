@@ -48,6 +48,12 @@ function links(html) {
 const plain = (text) => String(text || "").replace(/\[([^\]]+)\]\(go:\w+\)/g, "$1");
 const paragraphs = (html) => html.split(/\n\s*\n/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 
+// Icons for the call buttons: the speaker (its sound waves hide when it's
+// off) and skip.
+const SPEAKER_ICON = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path class="ph-waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="ph-mute" d="M16 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+const EXPLORE_ICON = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="3.5" y="13" width="4" height="6.5" rx="1.6" fill="currentColor"/><rect x="16.5" y="13" width="4" height="6.5" rx="1.6" fill="currentColor"/></svg>`;
+const SKIP_ICON = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 6.5l7.5 5.5L5 17.5zM12.5 6.5L20 12l-7.5 5.5z" fill="currentColor"/></svg>`;
+
 // The two phone screens: the incoming call, and Jam speaking.
 function phoneScreen(config, root, call) {
   const n = call.steps.length;
@@ -84,9 +90,17 @@ function phoneScreen(config, root, call) {
         <p class="ph-bubble-title" data-of="${n}"></p>
         <div class="ph-bubble-text"></div>
       </div>
+      <div class="ph-controls ph-controls--side ph-controls--speaker">
+        <button class="ph-button ph-button--speaker" type="button" aria-pressed="true" aria-label="Speaker: play Jam out loud">${SPEAKER_ICON}</button>
+        <span>Speaker</span>
+      </div>
       <div class="ph-controls ph-controls--end">
         <button class="ph-button ph-button--end" type="button" data-go="pickup" aria-label="End the call"><img src="${root}${ROOM}handset-end.svg" alt="" width="15.1406" height="15.1406"></button>
         <span>End call</span>
+      </div>
+      <div class="ph-controls ph-controls--side ph-controls--skip">
+        <button class="ph-button ph-button--skip" type="button" data-go="transcript" aria-label="Skip to the transcript">${SKIP_ICON}</button>
+        <span>Skip</span>
       </div>
     </div>
     <span class="ph-home" aria-hidden="true"></span>
@@ -204,7 +218,7 @@ export async function buildAbout(config, { rows, projects = [] }, asset, root = 
 
   // Every line of the call, for the transcript.
   const transcript = steps
-    .map((s) => `<div class="transcript-line">${paragraphs(links(leadIn(s.transcript || s.bubble, s.title)))}</div>`)
+    .map((s, i) => `<div class="transcript-line" data-line="${i}">${paragraphs(links(leadIn(s.transcript || s.bubble, s.title)))}</div>`)
     .join("");
 
   const pamphletHtml = pamphlet(config, a.pamphlet || {}, projects, root);
@@ -216,6 +230,8 @@ export async function buildAbout(config, { rows, projects = [] }, asset, root = 
     card: s.card,
     bubble: plain(s.bubble),
     audio: s.audio ? root + s.audio : "",
+    // What the line points you to (its [links](go:...)), to light up in the room.
+    mentions: [...new Set([...(s.transcript || s.bubble || "").matchAll(/\]\(go:(\w+)\)/g)].map((m) => ({ file: "file", pamphlet: "pamphlet", pickup: "car" })[m[1]]).filter(Boolean))],
   }));
 
   return `<section class="room" id="about" data-view="transcript" aria-labelledby="room-title"
@@ -272,6 +288,12 @@ export async function buildAbout(config, { rows, projects = [] }, asset, root = 
     <!-- The phone, up close. -->
     <div class="ui-call" role="region" aria-label="Phone call">
       ${phoneScreen(config, root, call)}
+      <!-- Beside the phone during the call: put it down and look around while
+           Jam keeps talking (clicking anywhere off the phone does the same). -->
+      <button class="call-explore" type="button">
+        <span class="call-explore-icon">${EXPLORE_ICON}</span>
+        <span><strong>Explore the room</strong><small>Jam keeps talking</small></span>
+      </button>
       <div class="say card">
         <p class="say-label card-label"></p>
         <h2 class="card-title" tabindex="-1"></h2>
@@ -289,6 +311,7 @@ export async function buildAbout(config, { rows, projects = [] }, asset, root = 
       <div class="say transcript">
         <p class="say-label">Living room&nbsp;&nbsp;/&nbsp;&nbsp;Read at your own pace</p>
         <h2 id="transcript-title" tabindex="-1">${esc(call.name)}’s call transcript</h2>
+        ${steps.some((s) => s.audio) ? `<button class="transcript-play" type="button" aria-pressed="false"><span class="tp-icon" aria-hidden="true"></span><span class="tp-label">Play the call</span></button>` : ""}
         <div class="transcript-text">${transcript}</div>
         <div class="say-buttons">
           <button class="gbtn gbtn--primary" type="button" data-go="call:1">Back to call</button>
@@ -321,6 +344,8 @@ export async function buildAbout(config, { rows, projects = [] }, asset, root = 
           <span class="file-fold"></span>
           <div class="file-paper">${sheets}</div>
         </div>
+        <!-- The sheet you've turned past lies on the left page. -->
+        <div class="file-left" aria-hidden="true"></div>
         <div class="file-tabs" role="tablist" aria-label="Resume sections">${tabs}</div>
       </div>
       ${a.resumePdf ? `<a class="nav-pill nav-pill--pdf" href="${esc(a.resumePdf)}" rel="noopener">Download PDF resume</a>` : ""}
@@ -334,21 +359,29 @@ export async function buildAbout(config, { rows, projects = [] }, asset, root = 
       <div class="pickup-first">
         <p class="pickup-label">Choose a reaction</p>
         <button class="btn-big btn-big--light" type="button" data-reply="open">Reply →</button>
-        <button class="btn-big" type="button" data-go="transcript">Skip to transcript</button>
       </div>
       <div class="pickup-replies" role="group" aria-labelledby="pickup-choose">
         <p class="pickup-label" id="pickup-choose">Choose a reply</p>
         <a class="reply" href="${root}#welcome" data-reply="yes"><span>${esc(r.yes)}</span><img src="${root}${ROOM}reply-tail.svg" alt="" width="26.9786" height="29.0539"></a>
         <button class="reply" type="button" data-reply="no"><span>${esc(r.no)}</span><img src="${root}${ROOM}reply-tail.svg" alt="" width="26.9786" height="29.0539"></button>
-        <button class="btn-big btn-big--skip" type="button" data-go="transcript">Skip to transcript</button>
+        <button class="btn-big btn-big--skip" type="button" data-reply="skip">Skip conversation</button>
       </div>
       <button class="btn-big btn-big--back" type="button" data-go="room">Back to room</button>
     </div>
   </div>
   <div class="room-scrim" aria-hidden="true"></div>
+  <!-- Jam still talking while you look around. -->
+  <div class="listen" role="region" aria-label="Jam talking" hidden>
+    <img class="listen-face" src="${root}${ROOM}caller-avatar.png" alt="" width="40" height="40">
+    <p class="listen-text"><strong>${esc(call.name)}</strong> <span class="listen-line"></span></p>
+    <button class="listen-toggle" type="button" aria-label="Pause"><span aria-hidden="true"></span></button>
+    <button class="listen-call" type="button">Back to call</button>
+    <button class="listen-stop" type="button" aria-label="Stop listening"><span aria-hidden="true">×</span></button>
+  </div>
   <p class="room-hint room-hint--ringing">Jam is calling<span>Pick up the phone, then answer with the green button</span></p>
   <p class="room-hint room-hint--parked">Jam’s parked outside<span>Click the car for a lift to the restaurant, or the pamphlet for a quick order</span></p>
   <div class="room-dark" aria-hidden="true"></div>
+  <p class="room-credit">Hands based on <a href="https://sketchfab.com/3d-models/female-hand-3e9b8ad1942048e3a267d92fb1124d46" target="_blank" rel="noopener">“Female hand”</a> by <a href="https://sketchfab.com/deep3dstudio" target="_blank" rel="noopener">deep3dstudio</a>, <a href="http://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a></p>
   <div class="laptop-tip" role="dialog" aria-labelledby="laptop-tip-title" hidden>
     <div class="laptop-tip-card">
       <p class="laptop-tip-icon" aria-hidden="true">💻</p>

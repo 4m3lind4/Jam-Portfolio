@@ -11,7 +11,9 @@
 // motion, the page keeps the flat 2D room.
 import * as THREE from "./vendor/three.module.min.js";
 import { buildHand, cornerGrip, skinMaterials } from "./hand3d.js";
+import { loadScanHand } from "./hand-scan.js";
 import { paintHTML } from "./paint-html.js";
+import { PHONE, buildPhone, roundedPlane, roundedSlab, quadMatrix } from "./phone3d.js";
 
 const room = document.querySelector(".room");
 const JR = window.JamRoom;
@@ -59,40 +61,6 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
-function roundedShape(w, h, r) {
-  const s = new THREE.Shape();
-  const x = -w / 2, y = -h / 2;
-  s.moveTo(x + r, y);
-  s.lineTo(x + w - r, y);
-  s.quadraticCurveTo(x + w, y, x + w, y + r);
-  s.lineTo(x + w, y + h - r);
-  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  s.lineTo(x + r, y + h);
-  s.quadraticCurveTo(x, y + h, x, y + h - r);
-  s.lineTo(x, y + r);
-  s.quadraticCurveTo(x, y, x + r, y);
-  return s;
-}
-// A flat rounded rectangle whose UVs run 0..1 across it.
-function roundedPlane(w, h, r) {
-  const g = new THREE.ShapeGeometry(roundedShape(w, h, r), 10);
-  const p = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + w / 2) / w, (p.getY(i) + h / 2) / h);
-  return g;
-}
-// A rounded slab, centred, `d` thick along z.
-function roundedSlab(w, h, r, d, bevel = 0) {
-  const g = new THREE.ExtrudeGeometry(roundedShape(w - bevel * 2, h - bevel * 2, Math.max(0.0005, r - bevel)), {
-    depth: d - bevel * 2,
-    bevelEnabled: bevel > 0,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: 3,
-    curveSegments: 10,
-  });
-  g.translate(0, 0, -(d - bevel * 2) / 2);
-  return g;
-}
 function mesh(geo, mat, opts = {}) {
   const m = new THREE.Mesh(geo, mat);
   m.castShadow = opts.cast !== false;
@@ -106,41 +74,9 @@ function enableLayer(obj, layer, on) {
   obj.traverse((o) => { if (on) o.layers.enable(layer); else o.layers.disable(layer); });
 }
 
-// A CSS matrix3d that maps a w x h element onto four points (TL, TR, BL, BR).
-function adj(m) {
-  return [m[4] * m[8] - m[5] * m[7], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4],
-    m[5] * m[6] - m[3] * m[8], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5],
-    m[3] * m[7] - m[4] * m[6], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3]];
-}
-function mm(a, b) {
-  const c = new Array(9);
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-    let s = 0;
-    for (let k = 0; k < 3; k++) s += a[3 * i + k] * b[3 * k + j];
-    c[3 * i + j] = s;
-  }
-  return c;
-}
-function mv(m, v) {
-  return [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
-}
-function basis(p) {
-  const m = [p[0], p[2], p[4], p[1], p[3], p[5], 1, 1, 1];
-  const v = mv(adj(m), [p[6], p[7], 1]);
-  return mm(m, [v[0], 0, 0, 0, v[1], 0, 0, 0, v[2]]);
-}
-function quadMatrix(w, h, d) {
-  const t = mm(basis(d), adj(basis([0, 0, w, 0, 0, h, w, h])));
-  for (let i = 0; i < 9; i++) t[i] /= t[8];
-  return `matrix3d(${[t[0], t[3], 0, t[6], t[1], t[4], 0, t[7], 0, 0, 1, 0, t[2], t[5], 0, t[8]].map((n) => n.toFixed(8)).join(",")})`;
-}
-
 // ---------------------------------------------------------------- sizes
 // Metres. The phone is a real phone; everything else is to scale with it.
 const TABLE = { w: 0.74, d: 0.42, top: 0.42, t: 0.034 };
-const PHONE = { sw: 0.0712, sh: 0.149, bezel: 0.0022, depth: 0.0078 };
-PHONE.w = PHONE.sw + PHONE.bezel * 2;
-PHONE.h = PHONE.sh + PHONE.bezel * 2;
 const FILE_H = 0.24;
 const FU = FILE_H / 466; // one Figma pixel of the file
 const PAMPH_H = 0.2; // a DL tri-fold, folded
@@ -372,7 +308,42 @@ async function start() {
     c.width = 646; c.height = 1352;
     return c;
   }
-  function drawPhone(c, answered) {
+  // The call buttons' icons (as on the phone in your hand), 24-unit boxes.
+  const ICON = {
+    speaker: [["M4 9.5h3.5L12 5.5v13l-4.5-4H4z", "fill"], ["M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11", "stroke"]],
+    mute: [["M4 9.5h3.5L12 5.5v13l-4.5-4H4z", "fill"], ["M16 9.5l5 5m0-5l-5 5", "stroke"]],
+    skip: [["M5 6.5l7.5 5.5L5 17.5zM12.5 6.5L20 12l-7.5 5.5z", "fill"]],
+  };
+  function drawIcon(g, name, x, y, size, color) {
+    g.save();
+    g.translate(x - size / 2, y - size / 2);
+    g.scale(size / 24, size / 24);
+    g.fillStyle = g.strokeStyle = color;
+    g.lineWidth = 1.8;
+    g.lineCap = "round";
+    for (const [d, how] of ICON[name]) { const p = new Path2D(d); if (how === "fill") g.fill(p); else g.stroke(p); }
+    g.restore();
+  }
+  // Wrap text to a width, at most `max` lines (the last one cut with …).
+  function wrap(g, text, width, max) {
+    const words = text.split(/\s+/), lines = [];
+    let line = "";
+    for (const w of words) {
+      const t = line ? line + " " + w : w;
+      if (g.measureText(t).width > width && line) { lines.push(line); line = w; } else line = t;
+    }
+    if (line) lines.push(line);
+    if (lines.length > max) {
+      lines.length = max;
+      let last = lines[max - 1];
+      while (last && g.measureText(last + "…").width > width) last = last.replace(/\s*\S+$/, "");
+      lines[max - 1] = last + "…";
+    }
+    return lines;
+  }
+  // talk: the line Jam's on ({ heading, text, speaking, speaker }), shown in
+  // her bubble just as on the phone in your hand.
+  function drawPhone(c, answered, talk) {
     const g = c.getContext("2d");
     const k = 2;
     g.clearRect(0, 0, c.width, c.height);
@@ -416,14 +387,47 @@ async function start() {
       g.drawImage(avatarImg, cx - 63.84 * k, cy - 63.84 * k, 127.68 * k, 127.68 * k); g.restore();
       g.fillStyle = "#fff9fc"; g.font = `600 ${28.54 * k}px Inter`;
       g.fillText("Jam", c.width / 2, top0 + 189 * k);
-      g.fillStyle = "#fad5e7"; g.font = `600 ${11 * k}px Inter`;
-      g.fillText("On call", c.width / 2, top0 + 232 * k);
-      const bx = (135.19 + 26.287) * k, by = (506.21 + 51.82 + 26.287) * k;
-      g.fillStyle = "#c63247"; g.beginPath(); g.arc(bx, by, 26.287 * k, 0, Math.PI * 2); g.fill();
-      g.save(); g.translate(bx + 0.9 * k, by - 1.6 * k); g.rotate((135 * Math.PI) / 180);
-      g.drawImage(endImg, -7.57 * k, -7.57 * k, 15.14 * k, 15.14 * k); g.restore();
-      g.fillStyle = "#fff5fa"; g.font = `600 ${11.266 * k}px Inter`;
-      g.fillText("End call", bx, by + 33 * k);
+      // "Speaking" (or "On call" between lines), in its little pill.
+      const status = talk && talk.speaking ? "Speaking" : "On call";
+      g.font = `600 ${10.5 * k}px Inter`;
+      const sw = g.measureText(status).width + 22 * k;
+      g.fillStyle = "#ffffff1f"; roundRect(g, c.width / 2 - sw / 2, top0 + 227 * k, sw, 21 * k, 10.5 * k); g.fill();
+      g.fillStyle = "#fad5e7"; g.fillText(status, c.width / 2, top0 + 231.5 * k);
+      // Her bubble, with the line she's on.
+      if (talk) {
+        const bx0 = 26 * k, by0 = top0 + 286.43 * k, bw = 271 * k, pad = 16 * k;
+        g.font = `400 ${12.768 * k}px Inter`;
+        const lines = wrap(g, talk.text, 237 * k, 8);
+        const bh = Math.max(169 * k, pad * 2 + 20.3 * k + 6 * k + lines.length * 18.776 * k);
+        g.fillStyle = "#fff2f7";
+        g.beginPath();
+        g.moveTo(142.7 * k, by0 + 1); g.lineTo((142.7 + 11.27) * k, by0 - 12.5 * k); g.lineTo((142.7 + 22.53) * k, by0 + 1); g.fill();
+        roundRect(g, bx0, by0, bw, bh, 19.528 * k); g.fill();
+        g.textAlign = "left";
+        g.fillStyle = "#371927"; g.font = `600 ${15.772 * k}px Inter`;
+        g.fillText(talk.heading, bx0 + 17.27 * k, by0 + 15 * k);
+        g.fillStyle = "#532d43"; g.font = `400 ${12.768 * k}px Inter`;
+        lines.forEach((l, n) => g.fillText(l, bx0 + 17.27 * k, by0 + 15 * k + 26.3 * k + n * 18.776 * k));
+        g.textAlign = "center";
+      }
+      // The call buttons: speaker, end call, skip.
+      const by = (506.21 + 51.82 + 26.287) * k, r = 26.287 * k;
+      const buttons = [
+        [52, "Speaker", talk && !talk.speaker ? "mute" : "speaker", talk && !talk.speaker ? "#ffffff38" : "#fff5fa", talk && !talk.speaker ? "#fff" : "#45182c"],
+        [135.19, "End call", null, "#c63247"],
+        [218.4, "Skip", "skip", "#ffffff38", "#fff"],
+      ];
+      for (const [left, name, icon, fill, ink] of buttons) {
+        const bx = (left + 26.287) * k;
+        g.fillStyle = fill; g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.fill();
+        if (icon) drawIcon(g, icon, bx, by, 22 * k, ink);
+        else {
+          g.save(); g.translate(bx + 0.9 * k, by - 1.6 * k); g.rotate((135 * Math.PI) / 180);
+          g.drawImage(endImg, -7.57 * k, -7.57 * k, 15.14 * k, 15.14 * k); g.restore();
+        }
+        g.fillStyle = "#fff5fa"; g.font = `600 ${11.266 * k}px Inter`;
+        g.fillText(name, bx, by + 33 * k);
+      }
     }
     g.fillStyle = "#ffffff"; g.font = `600 ${12.017 * k}px Inter`; g.textAlign = "left";
     g.fillText("9:41", 23.28 * k, 15.02 * k);
@@ -439,23 +443,8 @@ async function start() {
   screenTex.colorSpace = THREE.SRGBColorSpace;
   screenTex.anisotropy = 8;
 
-  const phone = new THREE.Group();
+  const phone = buildPhone(screenTex);
   phone.userData.item = "phone";
-  {
-    const body = mesh(roundedSlab(PHONE.w, PHONE.h, 0.0108, PHONE.depth, 0.0016),
-      new THREE.MeshStandardMaterial({ color: 0xe9b3c3, roughness: 0.3, metalness: 0.55 }));
-    const glass = mesh(roundedPlane(PHONE.w - 0.0008, PHONE.h - 0.0008, 0.0102),
-      new THREE.MeshStandardMaterial({ color: 0x0d0a0f, roughness: 0.12, metalness: 0.1 }), { cast: false });
-    glass.position.z = PHONE.depth / 2 + 0.0001;
-    const screen = mesh(roundedPlane(PHONE.sw, PHONE.sh, 0.00728),
-      new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }), { cast: false, receive: false });
-    screen.position.z = PHONE.depth / 2 + 0.0002;
-    const cam = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.002, 20),
-      new THREE.MeshStandardMaterial({ color: 0xd9a0b2, roughness: 0.25, metalness: 0.7 }));
-    cam.rotation.x = Math.PI / 2;
-    cam.position.set(-0.02, 0.058, -PHONE.depth / 2 - 0.0008);
-    phone.add(body, glass, screen, cam);
-  }
   // A little walnut stand, so it leans facing you.
   const stand = new THREE.Group();
   {
@@ -683,10 +672,11 @@ async function start() {
     transparent: true,
     depthTest: false,
     depthWrite: false,
-    uniforms: { uMask: { value: maskRT.texture }, uRes: { value: new THREE.Vector2(1, 1) }, uTexel: { value: new THREE.Vector2(1, 1) } },
+    uniforms: { uMask: { value: maskRT.texture }, uRes: { value: new THREE.Vector2(1, 1) }, uTexel: { value: new THREE.Vector2(1, 1) }, uGlow: { value: 0 } },
     vertexShader: `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
     fragmentShader: `
       uniform sampler2D uMask; uniform vec2 uRes, uTexel;
+      uniform float uGlow; // 0: the hover outline; above 0: Jam's talking about it, a hot pink glow
       void main() {
         vec2 uv = gl_FragCoord.xy / uRes;
         float inside = texture2D(uMask, uv).r;
@@ -699,6 +689,12 @@ async function start() {
           if ((inside > 0.5) != (m > 0.5)) dmin = min(dmin, l);
         }
         float d = dmin - 0.5;
+        if (uGlow > 0.0) {
+          // Outside only: a bright line fading into a soft halo.
+          float a = inside > 0.5 ? 0.0 : (1.0 - smoothstep(1.5, 2.8, d)) * 0.9 + (1.0 - smoothstep(0.0, 6.0, d)) * 0.55;
+          gl_FragColor = vec4(1.0, 0.31, 0.545, min(a, 1.0) * uGlow);
+          return;
+        }
         float pink = 1.0 - smoothstep(2.25, 3.25, d);
         float dark = 1.0 - smoothstep(4.5, 5.5, d);
         vec3 col = mix(vec3(0.2, 0.051, 0.106), vec3(1.0, 0.761, 0.839), pink);
@@ -724,7 +720,7 @@ async function start() {
   labels.className = "room-labels";
   room.appendChild(labels);
   const label = {};
-  [["phone", "Phone", "call"], ["file", "Resume", "file"], ["pamphlet", "Pamphlet", "pamphlet"], ["car", "Jam’s ride", "pickup"]].forEach(([k, text, go]) => {
+  [["phone", "Phone", "call"], ["file", "Resume", "file"], ["pamphlet", "Pamphlet", "pamphlet"], ["car", "Go to restaurant", "pickup"]].forEach(([k, text, go]) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "label3d";
@@ -774,6 +770,8 @@ async function start() {
     handScene.add(k, l, f);
   }
   const mats = skinMaterials();
+  // The scanned hand, when it loads; the drawn one otherwise.
+  const scan = await loadScanHand(ROOM + "hand/").catch((e) => { console.warn("Scanned hand:", e); return null; });
   const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false });
   // Grips. The phone sits in the right hand: palm behind, fingers curled
   // round the left edge, thumb on the right edge of the screen.
@@ -790,7 +788,7 @@ async function start() {
   // the left hand). `parent` is the part of the object the hand follows.
   const hands = [];
   function addHand(item, parent, grip, at, mirror, show) {
-    const { group } = buildHand(grip, mats);
+    const { group } = scan ? scan.build(grip) : buildHand(grip, mats);
     const anchor = new THREE.Group();
     anchor.matrixAutoUpdate = false;
     anchor.add(group);
@@ -933,7 +931,11 @@ async function start() {
   function heldPose(it, time) {
     const L = JR.layout();
     const r = TARGET[it.obj.userData.item];
-    const cx = L.x + (r.x + r.w / 2) * L.s;
+    // Once Jam's talking the card beside the phone goes, and the phone
+    // glides to the middle.
+    const rx = it.obj.userData.item === "phone" && room.classList.contains("is-in-call") ? (1512 - r.w) / 2 : r.x;
+    it.heldX = it.heldX == null ? rx : it.heldX + (rx - it.heldX) * 0.08;
+    const cx = L.x + (it.heldX + r.w / 2) * L.s;
     const cy = L.y + (r.y + r.h / 2) * L.s;
     const ph = r.h * L.s;
     const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -1022,9 +1024,11 @@ async function start() {
     u.uCarY.value = ht < 0.4 ? -Math.sin((ht / 0.4) * Math.PI) * 6 : 0;
 
     // The phone's own screen follows the call.
-    if (answered !== screenAnswered) {
-      screenAnswered = answered;
-      drawPhone(screenCanvas, answered);
+    const talkNow = answered && JR.talking ? JR.talking() : null;
+    const screenKey = answered + "|" + (talkNow ? [talkNow.line, talkNow.speaking, talkNow.speaker].join() : "");
+    if (screenKey !== screenAnswered) {
+      screenAnswered = screenKey;
+      drawPhone(screenCanvas, answered, talkNow);
       screenTex.needsUpdate = true;
     }
 
@@ -1085,7 +1089,11 @@ async function start() {
     hovered = focused || (pointer.in ? pick() : null);
     if (focused === "car" && !JR.parked()) hovered = null;
     room.classList.toggle("is-pointing", !!hovered);
-    u.uCarHover.value += ((hovered === "car" ? 1 : 0) - u.uCarHover.value) * Math.min(1, dt * 10);
+    // What Jam's talking about glows, pulsing, while you look round the room.
+    const glowing = view === "room" ? ["file", "pamphlet", "car"].filter((k) => room.classList.contains("mention-" + k) && hovered !== k) : [];
+    const pulse = 0.6 + 0.4 * Math.sin(time * 4.2);
+    const carTo = hovered === "car" ? 1 : glowing.includes("car") ? 0.45 + 0.55 * pulse : 0;
+    u.uCarHover.value += (carTo - u.uCarHover.value) * Math.min(1, dt * 10);
     {
       const lab = label.car;
       lab.classList.toggle("is-on", hovered === "car");
@@ -1159,7 +1167,11 @@ async function start() {
     camera.layers.set(1);
     renderer.render(scene, camera);
 
-    if (items[hovered] && items[hovered].t === 0) {
+    const outlined = [];
+    if (items[hovered] && items[hovered].t === 0) outlined.push([hovered, 0]);
+    for (const k of glowing) if (items[k] && items[k].t === 0) outlined.push([k, pulse]);
+    for (const [k, glow] of outlined) {
+      for (const j in items) enableLayer(items[j].obj, 2, j === k);
       renderer.setRenderTarget(maskRT);
       renderer.setClearColor(0x000000, 1);
       renderer.clear();
@@ -1172,7 +1184,7 @@ async function start() {
       scene.overrideMaterial = null;
       renderer.setRenderTarget(null);
       renderer.setClearColor(0x2b1a22, 1);
-      box.setFromObject(items[hovered].obj);
+      box.setFromObject(items[k].obj);
       const xs = [], ys = [];
       for (let i = 0; i < 8; i++) {
         const [x, y] = project(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
@@ -1180,11 +1192,13 @@ async function start() {
       }
       const x0 = Math.max(0, Math.min(...xs) - 12), x1 = Math.min(W, Math.max(...xs) + 12);
       const y0 = Math.max(0, Math.min(...ys) - 12), y1 = Math.min(H, Math.max(...ys) + 12);
+      outlineMat.uniforms.uGlow.value = glow;
       renderer.setScissorTest(true);
       renderer.setScissor(x0, H - y1, x1 - x0, y1 - y0);
       renderer.render(outlineScene, flatCam);
       renderer.setScissorTest(false);
     }
+    if (outlined.length) for (const j in items) enableLayer(items[j].obj, 2, hovered === j);
     camera.layers.set(0);
     hr.clear();
     if (hands.some((h) => h.anchor.visible)) hr.render(handScene, camera);

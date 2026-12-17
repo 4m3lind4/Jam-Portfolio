@@ -8,9 +8,10 @@
   background: #2b1a22;
   overflow: hidden;
   font-family: Inter, "Helvetica Neue", Arial, sans-serif;
-  cursor: url("about/spoon.png") 4 4, auto;
 }
-.page-about a, .page-about button { cursor: url("about/spoon-tap.png") 4 4, pointer; }
+/* The pointing hand, as on the rest of the site. */
+.page-about, .page-about * { cursor: pointer; }
+.page-about input, .page-about textarea { cursor: text; }
 
 /* ---------- The toolbar (Figma: Portfolio toolbar · Translucent) ---------- */
 
@@ -251,8 +252,8 @@
 .say-label { font: 700 19.588px/1.4 Inter, sans-serif; color: #f5c1d3; text-transform: uppercase; white-space: pre; }
 .say-buttons { display: flex; flex-wrap: nowrap; gap: 15.068px; text-shadow: none; }
 .say .gbtn { padding: 16.575px 27.122px; border-width: 1.507px; border-radius: 45.204px; font: 600 22.602px/1.4 Inter, sans-serif; white-space: nowrap; }
-.say-link { color: #f9cfdb; font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
-.room a.say-link:hover { color: #fff; }
+.say-link { color: #ff4f8b; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+.room a.say-link:hover { color: #ff7aa8; }
 
 .room-scrim {
   position: absolute;
@@ -337,6 +338,59 @@
 .ph-button--end img { left: 19.35px; top: 17.6px; width: 15.1406px; height: 15.1406px; transform: rotate(135deg); }
 .ph-button:hover { filter: brightness(1.12); }
 .room.is-ringing .ph-button--answer { animation: pulse 1.4s infinite; }
+/* Either side of End call: the speaker (Jam out loud, or muted) and skip to
+   the transcript. */
+.ph-controls--side { top: calc(506.21px + 51.82px); }
+.ph-controls--speaker { left: 52px; }
+.ph-controls--skip { left: 218.4px; }
+.ph-button--speaker, .ph-button--skip { display: grid; place-items: center; background: #ffffff38; color: #fff; }
+.ph-button--speaker[aria-pressed="true"] { background: #fff5fa; color: #45182c; }
+.ph-button--speaker .ph-mute, .ph-button--speaker[aria-pressed="true"] .ph-waves ~ .ph-mute { display: none; }
+.ph-button--speaker[aria-pressed="false"] .ph-waves { display: none; }
+.ph-button--speaker[aria-pressed="false"] .ph-mute { display: inline; }
+.ph-button svg { display: block; }
+/* During the call the phone does the talking: no card beside it. */
+.room.is-in-call .ui-call .card { display: none; }
+/* Explore, beside the phone once Jam's talking. */
+.call-explore { position: absolute; left: 985px; top: 690px; display: none; align-items: center; gap: 12px; padding: 10px 20px 10px 10px; border: 1.5px solid #f3b9cb73; border-radius: 999px; background: #2b1520cc; color: #fff2f5; font: 400 15px/1.25 Inter, sans-serif; text-align: left; backdrop-filter: blur(6px); animation: explore-in 0.4s 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+@keyframes explore-in { from { opacity: 0; transform: translateX(-12px); } }
+.call-explore:hover { background: #3d1e2ccc; border-color: #f3b9cb; }
+.call-explore strong { display: block; font-size: 17px; font-weight: 700; }
+.call-explore small { display: block; margin-top: 2px; font-size: 13px; color: #f6c5d5; }
+.call-explore-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #ff4f8b; color: #fff; }
+.room.is-in-call[data-view="call"] .call-explore { display: flex; }
+.room:not(.room-3d) .ui-call .phone { transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), left 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.room:not(.room-3d).is-in-call .ui-call .phone { left: 594.5px; }
+
+/* Jam still talking while you look around: a little player at the bottom. */
+.listen { position: absolute; z-index: 6; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 7px; border: 1px solid #f3b9cb59; border-radius: 999px; background: #2b1520e6; box-shadow: 0 8px 28px #0000004d; color: #fff2f5; font: 400 14px/1.2 Inter, sans-serif; white-space: nowrap; backdrop-filter: blur(8px); animation: listen-in 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.listen[hidden] { display: none; }
+@keyframes listen-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+.listen-face { width: 40px; height: 40px; border-radius: 50%; background: #f6c5d5; }
+.listen-text { margin: 0; }
+.listen-text strong { font-weight: 700; }
+.listen-line { color: #f6c5d5; }
+.listen button { border: 0; border-radius: 999px; font: 600 14px/1 Inter, sans-serif; }
+.listen-toggle { position: relative; width: 34px; height: 34px; background: #ff4f8b; }
+.listen-toggle span { position: absolute; left: 12px; top: 11px; width: 4px; height: 12px; border-left: 3.5px solid #fff; border-right: 3.5px solid #fff; box-sizing: content-box; width: 3px; left: 10.5px; }
+.listen.is-paused .listen-toggle span { left: 13px; top: 10px; width: 0; height: 0; border-style: solid; border-width: 7px 0 7px 11px; border-color: transparent transparent transparent #fff; }
+.listen-call { padding: 10px 14px; background: #fbe0e8; color: #45182c; }
+.listen-call:hover { background: #fff; }
+.listen-stop { width: 30px; height: 30px; background: transparent; color: #f6c5d5; font-size: 22px !important; }
+.listen-stop:hover { color: #fff; }
+/* What she's talking about glows on the table (the 3D room draws its own). */
+@keyframes mention { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+.room:not(.room-3d)[data-view="room"].mention-file :is(.outline--file, .outline--file-offset),
+.room:not(.room-3d)[data-view="room"].mention-pamphlet :is(.outline--pamphlet, .outline--pamphlet-offset) { animation: mention 1.4s ease-in-out infinite; filter: drop-shadow(0 0 10px #ff4f8b); }
+
+/* Play the whole call from the transcript, the line she's on lit up. */
+.transcript-play { display: inline-flex; align-self: flex-start; align-items: center; gap: 10px; padding: 9px 18px 9px 12px; border: 1.5px solid #f3b9cb8c; border-radius: 999px; background: #fbe0e8; color: #45182c; font: 700 17px/1 Inter, sans-serif; }
+.transcript-play:hover { background: #fff; }
+.tp-icon { width: 26px; height: 26px; border-radius: 50%; background: #ff4f8b; position: relative; flex: none; }
+.tp-icon::before { content: ""; position: absolute; left: 10px; top: 7px; border-style: solid; border-width: 6px 0 6px 9px; border-color: transparent transparent transparent #fff; }
+.transcript-play[aria-pressed="true"] .tp-icon::before { left: 8px; top: 7.5px; width: 3px; height: 11px; border: 0; border-left: 3px solid #fff; border-right: 3px solid #fff; background: none; width: 4px; }
+.transcript-line { transition: opacity 0.3s; }
+.transcript-text.is-playing .transcript-line:not(.is-playing) { opacity: 0.5; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 #2aa25a99; } 100% { box-shadow: 0 0 0 16px #2aa25a00; } }
 .ph-home { position: absolute; left: 111.91px; top: calc(510.72px + 149.46px); width: 99.14px; height: 3.755px; border-radius: 2.253px; background: #fff5fac4; z-index: 2; }
 
@@ -515,6 +569,28 @@
 .file-sheet:not([hidden]) { animation: sheet-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes sheet-in { from { opacity: 0; transform: translateX(16px); } }
 
+/* The left-hand page: the section before the one you're on. Moving on, the
+   right-hand sheet (.file-leaf) slides across the spine onto it, lifting a
+   little as it goes; going back, the left one slides back. */
+.file-left, .file-leaf { position: absolute; top: 24px; width: 370px; height: 420px; }
+.file-left, .file-leaf-face { padding: 23px; border-radius: 2px; background: #f9f7ec; color: #42172b; box-shadow: 0 2px 6px #4b122b1f; }
+.file-left { left: 17.5px; overflow: auto; scrollbar-width: thin; scrollbar-color: #d9a3b6 transparent; opacity: 0; visibility: hidden; }
+.file.is-open .file-left.has-sheet { opacity: 1; visibility: visible; transition: opacity 0.25s 0.45s, visibility 0s 0.45s; }
+.file-left .file-sheet, .file-leaf .file-sheet { animation: none; }
+.file-leaf { left: 411.5px; z-index: 2; animation: leaf-left 0.6s cubic-bezier(0.55, 0, 0.25, 1) both; pointer-events: none; }
+.file-leaf.is-back { animation-name: leaf-right; }
+.file-leaf-face { position: absolute; inset: 0; overflow: hidden; }
+@keyframes leaf-left {
+  from { transform: translateX(0); }
+  50% { transform: translate(-197px, -6px) rotate(-0.6deg); filter: drop-shadow(0 12px 14px #4b122b40); }
+  to { transform: translateX(-394px); }
+}
+@keyframes leaf-right {
+  from { transform: translateX(-394px); }
+  50% { transform: translate(-197px, -6px) rotate(0.6deg); filter: drop-shadow(0 12px 14px #4b122b40); }
+  to { transform: translateX(0); }
+}
+
 /* In the 3D room the file in your hands is closed with its cover on the
    right, as on the table: the cover turns over on its spine like a book,
    showing its pink inside, and the tabs stay at the edge. */
@@ -523,6 +599,8 @@
 .room-3d .file-cover::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: 3.5px solid transparent; border-radius: 13px; background: linear-gradient(#f6cbd9, #efb6c8) padding-box, linear-gradient(#f1bccf, #edabbf 50%, #d78fa8) border-box; transform: rotateY(180deg); backface-visibility: hidden; }
 .room-3d .file.is-open .file-cover { transform: perspective(1400px) rotateY(-180deg); opacity: 1; }
 .room-3d .file-open { opacity: 1; transform: none; clip-path: inset(0 0 0 389px); transition: none; }
+/* Closed, the sheet is under the cover: hide it once the cover is halfway over. */
+.room-3d .file:not(.is-open) .file-open { visibility: hidden; transition: visibility 0s 0.3s; }
 .room-3d .file-tabs, .room-3d .file.is-open .file-tabs { left: 795px; transition: none; }
 
 /* ---------- The restaurant pick-up ---------- */
@@ -552,8 +630,7 @@
 .btn-big:hover { background: #4a2a3d; }
 .btn-big--light { padding: 22.809px 38.775px; border: 2.281px solid #f3b9cba6; border-radius: 68.427px; background: #fbe0e8; color: #45182c; font-size: 34.213px; }
 .btn-big--light:hover { background: #fff; }
-.pickup-first .btn-big--light { left: 446px; top: 642px; }
-.pickup-first .btn-big:not(.btn-big--light) { left: 687.8px; top: 642px; }
+.pickup-first .btn-big--light { left: 605.5px; top: 642px; } /* centred under the label */
 .btn-big--skip { left: 312px; top: 748.8px; }
 .btn-big--back { left: 25px; top: 880px; padding: 17.772px 30.213px; border-width: 1.777px; border-radius: 53.317px; font-size: 26.659px; }
 
@@ -644,6 +721,21 @@
 }
 
 /* ---------- "Answer the call": a hint, not a button ---------- */
+/* The licence credit for the scanned hands. */
+.room-credit {
+  position: absolute;
+  z-index: 4;
+  left: 14px;
+  bottom: 10px;
+  margin: 0;
+  color: #fff4ee;
+  opacity: 0.55;
+  font: 400 11px/1.3 Inter, sans-serif;
+  text-shadow: 0 1px 3px #210f1bcc;
+}
+.room-credit a { color: inherit; }
+.room-credit:hover, .room-credit:focus-within { opacity: 0.9; }
+
 .room-hint {
   position: absolute;
   z-index: 4;
@@ -701,7 +793,6 @@
 .room-3d { background: #2b1a22; }
 .room-3d .room-stage, .room-3d .room-scrim { display: none; }
 .room-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
-.room-3d.is-pointing .room-canvas { cursor: url("about/spoon-tap.png") 4 4, pointer; }
 .room-map { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
 .room-map > * {
   position: absolute !important;

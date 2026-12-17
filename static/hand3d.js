@@ -157,6 +157,23 @@ function palmGeometry() {
 //   grip.thumb: the thumb's MCP, IP and tip; grip.nailUp: the way its nail faces
 //   grip.box: the thing held, { min, max }, so the fingers wrap around it
 // Returns the hand (a Group in the holder's space) and its 21 keypoints.
+// Where every joint goes for a grip, in the hand frame, without drawing it:
+// the thumb's four joints (CMC, MCP, IP, tip), the way its nail faces, and
+// each finger's four (MCP, PIP, DIP, tip) with its sideways axis. `spec`
+// swaps in another hand's knuckles and bone lengths (hand-scan.js).
+export function poseHand(grip, spec = {}) {
+  const fingers = spec.fingers || FINGERS;
+  const toObj = frame(grip);
+  const inv = toObj.clone().invert();
+  const thumb = [(spec.thumbCMC || THUMB_CMC).clone(), ...grip.thumb.map((p) => new THREE.Vector3(...p).applyMatrix4(inv))];
+  const nailUp = new THREE.Vector3(...(grip.nailUp || [0, 0, 1])).transformDirection(inv);
+  const posed = fingers.map((f, i) => {
+    const sol = solveFinger(f, toObj, grip.tips[i], grip.box);
+    return fingerJoints(f, sol.s, sol.a1, sol.a2, sol.a3);
+  });
+  return { toObj, thumb, nailUp, fingers: posed };
+}
+
 export function buildHand(grip, mats) {
   const toObj = frame(grip);
   const group = new THREE.Group();
@@ -222,5 +239,7 @@ export function cornerGrip(back, front, depth = 0.5) {
     thumb: [[0.021, 0.0, front + 0.004], [0.002, 0.022, front + 0.0095], [-0.018, 0.04, front + 0.0092]],
     nailUp: [0.1, 0.1, 1],
     box: { min: [-depth, 0, back], max: [0, depth, front] },
+    // Only the thumb comes round the front; the fingers stay behind.
+    fingersBehind: true,
   };
 }

@@ -24,7 +24,8 @@
   var view = "room";
   var step = 0; // 0: the incoming call; 1..STEPS: Jam speaking
   var answered = false;
-  var parked = false; // Jam's car, outside the window once the call is over
+  var parked = false;
+  var readTranscript = false; // the call's over once you've read it // Jam's car, outside the window once the call is over
 
   // ---- Fitting the 1512 x 982 stage to the window
   var NARROW = matchMedia("(max-width: 820px), (max-aspect-ratio: 1/1)");
@@ -98,6 +99,8 @@
   }
 
   // An old-fashioned ring: two close tones, warbling, "brring-brring".
+  // Each ring's output is kept, so stopping cuts it off mid-ring.
+  var ringOuts = [];
   function ringOnce() {
     var c = ac();
     if (!c) return;
@@ -117,6 +120,7 @@
       depth.gain.value = 0.45;
       lfo.connect(depth).connect(trem.gain);
       trem.connect(out).connect(c.destination);
+      ringOuts.push(out);
       [440, 480].forEach(function (hz) {
         var o = c.createOscillator();
         o.type = "sine";
@@ -146,6 +150,8 @@
   function stopRinging() {
     clearTimeout(ringTimer);
     ringTimer = null;
+    ringOuts.forEach(function (o) { try { o.disconnect(); } catch (e) {} });
+    ringOuts = [];
     room.classList.remove("is-ringing");
   }
 
@@ -188,13 +194,31 @@
   }
   var voice = null;
   var talk = null;
+  var nextLine = null; // the call moving itself on to the next line
+  // The phone's speaker: Jam out loud, or muted (the call carries on, in
+  // time with her recording). It starts as the site's sound button is set.
+  var speakerBtn = room.querySelector(".ph-button--speaker");
+  var speaker = window.JamTalk ? JamTalk.isOn() : true;
+  function setSpeaker(on) {
+    speaker = on;
+    if (speakerBtn) {
+      speakerBtn.setAttribute("aria-pressed", String(on));
+      speakerBtn.setAttribute("aria-label", on ? "Speaker on: tap to mute Jam" : "Speaker off: tap to play Jam out loud");
+    }
+    if (voice) voice.muted = !on;
+    if (bg) bg.audio.muted = !on;
+  }
+  setSpeaker(speaker);
+  if (speakerBtn) speakerBtn.addEventListener("click", function () { setSpeaker(!speaker); });
   function hush() {
+    clearTimeout(parkHonk);
     if (voice) { voice.pause(); voice = null; }
     if (talk && !talk.done) talk.finish();
+    clearTimeout(nextLine); // after finish(), which would queue the next line
     phone.classList.remove("is-talking");
   }
   document.addEventListener("jam:sound", function () {
-    if (voice && !JamTalk.isOn()) { voice.pause(); if (talk) talk.finish(); }
+    if (window.JamTalk) setSpeaker(JamTalk.isOn());
   });
 
   // say(el, text, opts): type `text` into `el`, with sound.
@@ -208,27 +232,118 @@
     return JamTalk.prepare(box, { pitch: opts.pitch || 450, speed: opts.speed || 14, silent: opts.silent, onDone: opts.onDone });
   }
 
+  // When a line ends the call moves on by itself; after the last, Jam hangs
+  // up and her car is outside.
+  function moveOn(i, wait) {
+    clearTimeout(nextLine);
+    nextLine = setTimeout(function () {
+      if (view !== "call" || step !== i) return;
+      go(i < STEPS ? "call:" + (i + 1) : "pickup");
+    }, wait);
+  }
   function speak(i) {
     hush();
     var line = script[i - 1];
     bubbleTitle.textContent = line.heading;
-    var done = function () { phone.classList.remove("is-talking"); };
-    var useVoice = line.audio && window.JamTalk && JamTalk.isOn() && !reduced;
-    talk = say(bubbleText, line.bubble, { silent: useVoice, onDone: done });
+    // With her recording the words keep pace with it; without, she types
+    // them out (and you get a moment to read them before the next line).
+    var useVoice = line.audio && !reduced;
+    if (bg && !(useVoice && bg.line === i - 1)) bgStop();
+    var done = function () {
+      phone.classList.remove("is-talking");
+      moveOn(i, useVoice ? 900 : Math.max(1800, line.bubble.length * (reduced ? 55 : 25)));
+    };
+    talk = say(bubbleText, line.bubble, { silent: useVoice || !speaker, onDone: done });
     if (!talk) return;
     phone.classList.add("is-talking");
     if (!useVoice) return talk.play();
-    var a = (voice = new Audio(line.audio));
+    // Back from looking around: pick her up where she'd got to.
+    var a;
+    if (bg && bg.line === i - 1) { a = bg.audio; bgRelease(); } else a = new Audio(line.audio);
+    voice = a;
+    a.muted = !speaker;
     var t = talk;
-    a.addEventListener("ended", function () { t.finish(); });
-    a.addEventListener("error", function () { if (voice === a) { voice = null; t.play(); } });
+    a.onended = function () { t.finish(); };
+    a.onerror = function () { if (voice === a) { voice = null; t.play(); } };
     (function follow() {
       if (voice !== a || t.done) return;
       if (a.duration) t.seek(a.currentTime / a.duration);
       requestAnimationFrame(follow);
     })();
-    a.play().catch(function () { if (voice === a) { voice = null; t.play(); } });
+    if (a.paused) a.play().catch(function () { if (voice === a) { voice = null; t.play(); } });
   }
+
+  // ---- Jam talking while you look around: her recordings one after
+  // another, outside the call. Started from the phone's Explore button (she
+  // carries on from where she is) or the transcript's play button. Whatever
+  // the line she's on points you to (the file, the pamphlet, the car) glows
+  // in the room.
+  var bg = null; // { audio, line }
+  var listen = room.querySelector(".listen");
+  var listenLine = listen.querySelector(".listen-line");
+  var listenToggle = listen.querySelector(".listen-toggle");
+  var MENTION = ["file", "pamphlet", "car"];
+  function bgShow() {
+    var on = !!bg && !bg.audio.paused;
+    MENTION.forEach(function (m) {
+      room.classList.toggle("mention-" + m, on && script[bg.line].mentions.indexOf(m) >= 0 && (m !== "car" || parked));
+    });
+    listen.hidden = !bg || view === "call" || view === "transcript";
+    if (bg) {
+      listenLine.textContent = (bg.line + 1) + " of " + STEPS + " · " + script[bg.line].title;
+      listenToggle.setAttribute("aria-label", bg.audio.paused ? "Play" : "Pause");
+      listen.classList.toggle("is-paused", bg.audio.paused);
+    }
+    tMark(bg ? bg.line : -1);
+    tSet(!!bg && !bg.audio.paused);
+  }
+  function bgStart(line, audio) {
+    while (line < STEPS && !script[line].audio) line++;
+    if (line >= STEPS) return bgStop();
+    if (bg && bg.audio !== audio) bg.audio.pause();
+    var a = audio || new Audio(script[line].audio);
+    bg = { audio: a, line: line };
+    a.muted = !speaker;
+    a.onended = function () { if (bg && bg.audio === a) bgStart(line + 1); };
+    a.onerror = function () { if (bg && bg.audio === a) bgStart(line + 1); };
+    a.onpause = a.onplay = bgShow;
+    // The last line: her car pulls up outside, as at the end of the call.
+    if (line === STEPS - 1 && !parked) park({ honk: 2600 });
+    if (a.paused) a.play().catch(function () { bgShow(); });
+    bgShow();
+  }
+  // Hand her back (to the call); she keeps talking there.
+  function bgRelease() {
+    if (bg) bg.audio.onpause = bg.audio.onplay = bg.audio.onended = bg.audio.onerror = null;
+    bg = null;
+    bgShow();
+  }
+  function bgStop() {
+    if (bg) bg.audio.pause();
+    bgRelease();
+  }
+  function bgToggle() {
+    if (!bg) return;
+    if (bg.audio.paused) { hush(); bg.audio.play(); } else bg.audio.pause();
+  }
+  listenToggle.addEventListener("click", bgToggle);
+  listen.querySelector(".listen-stop").addEventListener("click", bgStop);
+  listen.querySelector(".listen-call").addEventListener("click", function () { go("call", { focus: true }); });
+  function explore() {
+    var a = voice;
+    voice = null; // so leaving the call doesn't stop her
+    if (a && !a.ended) bgStart(step - 1, a);
+    else bgStart(step < STEPS ? step : step - 1);
+    go("room", { focus: true });
+  }
+  room.querySelector(".call-explore").addEventListener("click", explore);
+  // Clicking anywhere off the phone (and off any button) during the call
+  // puts it down too, and she keeps talking.
+  room.addEventListener("click", function (e) {
+    if (view !== "call" || step < 1 || e.defaultPrevented) return;
+    if (e.target.closest(".phone, button, a, input, .listen, .site-header, .laptop-tip")) return;
+    explore();
+  });
   bubbleText.parentNode.addEventListener("click", function () { if (talk && !voice) talk.finish(); });
 
   // ---- The call: the companion card beside the phone, and the phone itself
@@ -255,10 +370,13 @@
     if (i === 0) {
       hush();
       phone.classList.remove("is-speaking");
+      room.classList.remove("is-in-call");
       cardLabel.textContent = room.getAttribute("data-incoming-label") || "Ringing";
       cardTitle.textContent = room.getAttribute("data-incoming-title") || "Incoming call";
       cardText.textContent = room.getAttribute("data-incoming-text") || "";
-      cardButtons("Answer call", "call:1");
+      // Answer on the phone itself (its green button).
+      cardButtons("", "");
+      cardNext.hidden = true;
       return;
     }
     if (!answered) {
@@ -269,6 +387,7 @@
     }
     var line = script[i - 1];
     phone.classList.add("is-speaking");
+    room.classList.add("is-in-call");
     cardLabel.textContent = pad(i) + " of " + pad(STEPS);
     cardTitle.textContent = line.title;
     cardText.textContent = line.card;
@@ -280,19 +399,101 @@
     if (last) park({ honk: 2600 });
   }
 
+  // ---- Playing the call from the transcript (the same player as above),
+  // the line she's on lit up.
+  var tPlay = room.querySelector(".transcript-play");
+  var tText = room.querySelector(".transcript-text");
+  var tLast = -1;
+  function tMark(i) {
+    if (i === tLast) return;
+    tLast = i;
+    tText.querySelectorAll(".transcript-line").forEach(function (el) {
+      var on = +el.getAttribute("data-line") === i;
+      el.classList.toggle("is-playing", on);
+      if (on && view === "transcript") tText.scrollTo({ top: el.offsetTop - tText.offsetTop - 8, behavior: reduced ? "auto" : "smooth" });
+    });
+    tText.classList.toggle("is-playing", i >= 0);
+  }
+  function tSet(playing) {
+    if (!tPlay) return;
+    tPlay.setAttribute("aria-pressed", String(playing));
+    tPlay.querySelector(".tp-label").textContent = playing ? "Pause" : bg ? "Resume the call" : "Play the call";
+  }
+  if (tPlay) tPlay.addEventListener("click", function () {
+    if (bg) return bgToggle();
+    hush();
+    bgStart(0);
+  });
+
   // ---- Jam's file
   var tabs = file ? [].slice.call(file.querySelectorAll(".file-tab")) : [];
   function openFile(open) {
     if (file) file.classList.toggle("is-open", open);
   }
+  // The file reads like a book: the section you're on is the right-hand
+  // page, and the one before it lies on the left. Moving on slides the right
+  // page across onto the left; going back slides it back.
+  var left = file ? file.querySelector(".file-left") : null;
+  var paper = file ? file.querySelector(".file-paper") : null;
+  var current = 0;
+  var leaf = null;
+  function sheetEl(i) { return document.getElementById(tabs[i].getAttribute("aria-controls")); }
+  function copyOf(i) {
+    if (i < 0) return "";
+    var s = sheetEl(i).cloneNode(true);
+    ["id", "role", "aria-labelledby", "hidden"].forEach(function (a) { s.removeAttribute(a); });
+    return s.outerHTML;
+  }
+  function setLeft(i) {
+    if (!left) return;
+    left.innerHTML = copyOf(i);
+    left.classList.toggle("has-sheet", i >= 0);
+    left.scrollTop = 0;
+  }
+  function showRight(i) {
+    tabs.forEach(function (t, k) { sheetEl(k).hidden = k !== i; });
+    paper.scrollTop = 0;
+  }
+  function settle() {
+    if (!leaf) return;
+    leaf.el.remove();
+    leaf.done();
+    leaf = null;
+  }
   function pickSheet(tab) {
+    var to = tabs.indexOf(tab);
+    var from = current;
     tabs.forEach(function (t) {
       var on = t === tab;
       t.setAttribute("aria-selected", String(on));
       t.tabIndex = on ? 0 : -1;
-      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
     });
-    file.querySelector(".file-paper").scrollTop = 0;
+    if (to === from) return;
+    settle();
+    current = to;
+    var open = file.classList.contains("is-open");
+    if (!left || reduced || !open) {
+      showRight(to);
+      setLeft(to - 1);
+      return;
+    }
+    var forward = to > from;
+    var el = document.createElement("div");
+    el.className = "file-leaf" + (forward ? "" : " is-back");
+    el.setAttribute("aria-hidden", "true");
+    // The sheet that moves: the right page going left, or the left page
+    // coming back to the right.
+    el.innerHTML = '<div class="file-leaf-face">' + copyOf(forward ? from : from - 1) + "</div>";
+    file.appendChild(el);
+    if (forward) {
+      // The new page is already underneath; the left one changes on landing.
+      showRight(to);
+      leaf = { el: el, done: function () { setLeft(to - 1); } };
+    } else {
+      setLeft(to - 1);
+      leaf = { el: el, done: function () { showRight(to); } };
+    }
+    el.addEventListener("animationend", settle);
   }
   if (file) {
     file.querySelector(".file-cover").addEventListener("click", function () {
@@ -326,18 +527,20 @@
   function later(fn, ms) { rideTimers.push(setTimeout(fn, reduced ? 0 : ms)); }
   var rideTalk = null;
   function jamSays(text, then) {
+    if (rideTalk && !rideTalk.done) rideTalk.stop();
     rideBubble.classList.add("is-on");
     var t = (rideTalk = say(rideLine, text, { pitch: 450, speed: 13, onDone: then }));
     if (t) t.play();
     else if (then) then();
   }
+  var parkHonk = null;
   // The car parks outside and stays there, whichever view you go to.
   function park(how) {
     if (parked) return;
     parked = true;
     room.classList.add("is-car-parked", "is-car-here");
     room.querySelectorAll(".hit--car").forEach(function (b) { b.disabled = false; });
-    if (how && how.honk != null) setTimeout(honk, reduced ? 0 : how.honk);
+    if (how && how.honk != null) parkHonk = setTimeout(honk, reduced ? 0 : how.honk);
   }
   function resetRide() {
     rideTimers.forEach(clearTimeout);
@@ -389,6 +592,12 @@
       }
     });
   });
+  // Skip the back-and-forth: straight to yes, and off to the restaurant.
+  pickup.querySelector('[data-reply="skip"]').addEventListener("click", function () {
+    rideTimers.forEach(clearTimeout);
+    rideTimers = [];
+    yes.click();
+  });
   yes.addEventListener("click", function (e) {
     e.preventDefault();
     if (leaving) return;
@@ -409,7 +618,7 @@
   // ---- Moving between the views
   var HASH = { call: "#call", transcript: "#transcript", pamphlet: "#pamphlet", file: "#resume", pickup: "#pickup" };
   var FOCUS_ON = {
-    call: function () { return cardTitle; },
+    call: function () { return step > 0 ? speakerBtn || cardTitle : cardTitle; },
     transcript: function () { return room.querySelector("#transcript-title"); },
     pamphlet: function () { return room.querySelector("#pamphlet-title"); },
     // The section you're on (in the 3D room the file opens by itself).
@@ -440,7 +649,7 @@
     var next = parts[0];
     var was = view;
     if (next === "call") {
-      var i = parts[1] != null ? +parts[1] : answered ? Math.max(step, 1) : 0;
+      var i = bg ? bg.line + 1 : parts[1] != null ? +parts[1] : answered ? Math.max(step, 1) : 0;
       i = Math.max(0, Math.min(STEPS, i));
       if (was !== "call" || i !== step || parts[1] != null) showStep(i);
     } else if (was === "call") {
@@ -448,14 +657,21 @@
     }
     if (next !== "pickup" && was === "pickup") resetRide();
     if (next === "file" && how.openFile) openFile(true);
-    if (next !== "file" && was === "file") setTimeout(function () { if (view !== "file") openFile(false); }, 600);
+    // Leaving the file shuts it: at once in the 3D room, where it shuts on
+    // its way back to the table; after the fade otherwise.
+    if (next !== "file" && was === "file") {
+      if (room.classList.contains("room-3d")) openFile(false);
+      else setTimeout(function () { if (view !== "file") openFile(false); }, 600);
+    }
     view = next;
     room.setAttribute("data-view", next);
     markNav(next);
     if (next === "transcript") park();
-    // It keeps ringing in your hand until you press the green button.
+    // It keeps ringing in your hand until you press the green button. Once
+    // you've read the transcript you've had the call: it doesn't ring again.
+    if (next === "transcript") readTranscript = true;
     var ringing = room.classList.contains("is-ringing");
-    if (answered) {
+    if (answered || readTranscript) {
       stopRinging();
     } else if (next === "room") {
       startRinging(how.first ? 10 : 3);
@@ -466,6 +682,7 @@
     }
     if (next === "room") pan = null;
     if (next === "pickup" && was !== "pickup") arrive();
+    bgShow();
     fit();
     room.dispatchEvent(new CustomEvent("room:view", { detail: { view: next, was: was, step: step } }));
     if (!how.keepHash) {
@@ -515,6 +732,14 @@
     fit: fit,
     view: function () { return view; },
     answered: function () { return answered; },
+    // The line Jam's on (in the call, or talking while you look around),
+    // for the phone's own screen when it's down on the table.
+    talking: function () {
+      var i = bg ? bg.line : step - 1;
+      if (i < 0) return null;
+      var playing = bg ? !bg.audio.paused : phone.classList.contains("is-talking");
+      return { line: i, heading: script[i].heading, text: script[i].bubble, speaking: playing, speaker: speaker };
+    },
     parked: function () { return parked; },
     layout: function () { return layout; },
   };

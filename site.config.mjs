@@ -68,42 +68,41 @@ export default {
       incoming: {
         label: "Ringing",
         title: "Incoming call",
-        text: "Jam is calling from the kitchen. Pick up to hear her Introduction.",
+        text: "Jam is calling. Pick up to hear her Introduction.",
       },
       steps: [
         {
           title: "Meet Jam",
           card: "A quick hello before you look around.",
-          bubble: "Heyy, you picked up! Soo I heard you were looking for a designer... my initials are JAM. I'm Jessica Amelinda Mang, a UI/UX designer who loves turning messy, complicated ideas into something clear and tasty to look at.",
-          transcript: "Heyy, you picked up! For those curious, my initials are JAM. I'm Jessica Amelinda Mang, a UI/UX designer who loves turning messy, complicated ideas into something clear and tasty to look at.",
-          audio: "",
+          bubble: "Heyy, you picked up! For those curious, my initials are JAM, aka Jessica Amelinda Mang, a UI/UX designer who loves turning messy, complicated ideas into something that's clean and tasty to look at.",
+          audio: "about/voice/meet.m4a",
         },
         {
           title: "Why I cook with design",
           card: "Spot the little things that trip people up.",
-          bubble: "Why I cook with design. Honestly? I'm a people person, so I notice the little things that trip people up every day. Design is how I turn those moments into visuals that just click, whether it's a screen, a poster or a slide deck.",
-          audio: "",
+          bubble: "Why I cook with design. Honestly, I'm a people person, so I notice all the little things that trip people up every day. Design is how I turn those moments into visuals that just click, whether it's a screen, a poster or a slide deck.",
+          audio: "about/voice/why.m4a",
         },
         {
           title: "How I get the recipe right",
           card: "Good brief, good bones, lots of taste testing.",
-          bubble: "How I get the recipe right. Same as cooking, really. Start with a good brief, get the type, hierarchy and layout right, then keep taste testing with real people and tweak until every detail is just right.",
-          audio: "",
+          bubble: "How I get the recipe right. Same as cooking, really. Starting off with a good brief, get the type, hierarchy and layout right, then keep taste testing with real people and tweak until every detail is right.",
+          audio: "about/voice/how.m4a",
         },
         {
           title: "What that has served up",
           card: "A few dishes that came out of the kitchen.",
-          bubble: "What that has served up. Brand-aligned wayfinding for hospitals at Envent, campaign content for JBL, and events for UXID @ UTS, the society I founded and grew to 300+ members. Oh, and the UTS Dean's List in 2026!",
-          transcript: "What that has served up. Brand-aligned wayfinding for hospitals at Envent, campaign content for JBL, and events for UXID @ UTS, the society I founded and grew to 300+ members. Oh, and the UTS Dean's List in 2026! The full ingredient list is in [my resume](go:file) on the table, so have a flick through.",
-          audio: "",
+          bubble: "What that has served up. Brand-aligned wayfinding for hospitals at Envent, campaign content for JBL, and events for UXID @ UTS, the society I founded and grew to 300+ members. Oh, and the UTS Dean's List in 2026! The ingredient list is on my resume on the table, so you can flick through that.",
+          transcript: "What that has served up. Brand-aligned wayfinding for hospitals at Envent, campaign content for JBL, and events for UXID @ UTS, the society I founded and grew to 300+ members. Oh, and the UTS Dean's List in 2026! The ingredient list is on [my resume](go:file) on the table, so you can flick through that.",
+          audio: "about/voice/served.m4a",
         },
         {
           title: "See you in the kitchen",
           heading: "An invitation from Jam",
           card: "Hang up and Jam picks you up, or order a project straight off the pamphlet.",
-          bubble: "Okay, enough about me, let's see what I've been cooking! I'm parked right outside, so hang up and I'll drive you to the restaurant. Or if you're starving, grab the pamphlet on the table and order a project straight off the menu.",
-          transcript: "Okay, enough about me, let's see what I've been cooking! I'm parked right outside, so [hop in the car](go:pickup) and I'll drive you to the restaurant. Or if you're starving, grab [the pamphlet](go:pamphlet) on the table and order a project straight off the menu.",
-          audio: "",
+          bubble: "That's enough about me, let's see what I've been cooking! I'm parked right outside, so hop in the car when you're ready to go to the restaurant. Or if you're really starving, grab the pamphlet on the table and order directly from that menu.",
+          transcript: "That's enough about me, let's see what I've been cooking! I'm parked right outside, so [hop in the car](go:pickup) when you're ready to go to the restaurant. Or if you're really starving, grab [the pamphlet](go:pamphlet) on the table and order directly from that menu.",
+          audio: "about/voice/invite.m4a",
         },
       ],
     },
@@ -225,6 +224,14 @@ export default {
   // The scroll-driven project menu on the home page.
   // Projects come from Notion; each Category becomes a menu section.
   menu: {
+    // Jam's phone in the bottom-right corner of the menu. `bubble` pops up
+    // the first time you reach the menu; tap the phone for a chat with her,
+    // which opens with `greeting`. Her answers come from reply() in
+    // static/menu-phone.js: that's where the chatbot plugs in.
+    phone: {
+      bubble: "Feel free to text me any question!",
+      greeting: "Hey, it's Jam! Ask me anything about my projects, how I work, or how to get in touch.",
+    },
     // Projects whose cover is a cut-out (transparent background), by Slug:
     // shown whole on the plate with a shadow that follows its shape.
     cutouts: ["envent"],

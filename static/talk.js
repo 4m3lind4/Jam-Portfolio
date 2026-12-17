@@ -115,6 +115,12 @@
       tick();
     };
     api.finish = finish;
+    // Stop talking where it is, without the words or onDone: for cutting in.
+    api.stop = function () {
+      clearTimeout(timer);
+      api.done = true;
+      bubble.classList.remove("is-talking");
+    };
     // Show the words up to a point (0 to 1), e.g. in time with a recording.
     api.seek = function (f) {
       var to = Math.min(chars.length, Math.round(chars.length * f));
