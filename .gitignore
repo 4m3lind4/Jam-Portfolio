@@ -5,3 +5,7 @@ dist/
 
 # Original model downloads (the site uses the smaller copies in static/)
 fixtures/objects/
+
+# Chat worker: local secrets and state
+.dev.vars
+.wrangler/

@@ -98,6 +98,7 @@ ${
 </script>
 ${menuPhone(config, root)}
 ${scripts}
+<script src="${root}chat-bot.js"></script>
 <script type="module" src="${root}menu-phone.js"></script>
 </body>
 </html>
@@ -109,7 +110,7 @@ ${scripts}
 // static/menu-phone.js draws it in 3D and runs the chat.
 function menuPhone(config, root = "") {
   const p = config.menu.phone || {};
-  return `<aside class="jam-phone" aria-label="Text ${esc(config.name)}" data-email="${esc(config.links.email || "")}" data-greeting="${esc(p.greeting || "")}">
+  return `<aside class="jam-phone" aria-label="Text ${esc(config.name)}" data-email="${esc(config.links.email || "")}" data-greeting="${esc(p.greeting || "")}" data-chat="${esc(process.env.CHAT_ENDPOINT || config.chat?.endpoint || "")}">
   <div class="jp-bubble bubble">
     <p class="talk-text">${esc(p.bubble || "Feel free to text me any question!")}</p>
     <button class="jp-bubble-close" type="button" aria-label="Dismiss">×</button>

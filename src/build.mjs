@@ -17,6 +17,7 @@ import { aboutPage, homePage, kitchenPage, projectPage } from "./templates.mjs";
 import { KITCHENS, storyFromNotion } from "./kitchen.mjs";
 import { buildMenu, pillPalette } from "./menu.mjs";
 import { buildAbout } from "./about.mjs";
+import { blocksToText, buildBotContext } from "./bot-context.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist");
@@ -94,12 +95,16 @@ async function main() {
   // About the Chef is optional: if Notion can't be read, the rest still builds
   // and the header leaves out the About link.
   let aboutHtml = "";
+  let resumeRows = [];
+  let aboutText = "";
   if (config.about?.pageId) {
     try {
       const blocks = await source.getBlocks(config.about.pageId);
       const rows = config.about.resumeDataSourceId
         ? (await source.queryResume(config.about.resumeDataSourceId)).map(toResumeRow)
         : [];
+      resumeRows = rows;
+      aboutText = blocksToText(blocks);
       const prefixAsset = async (url, kind) => fromRoot(await asset(url, kind), "../");
       aboutHtml = await buildAbout(config, { blocks, rows, projects: projects.map((p) => ({ ...p, cover: p.coverPath })) }, prefixAsset, "../");
     } catch (err) {
@@ -108,8 +113,10 @@ async function main() {
   }
   const site = { ...config, about: aboutHtml ? config.about : null };
 
+  const projectText = new Map();
   for (const [i, p] of projects.entries()) {
     const blocks = await source.getBlocks(p.id);
+    projectText.set(p.slug, blocksToText(blocks));
     const prefixAsset = async (url, kind) => fromRoot(await asset(url, kind), "../../");
     const next = projects.length > 1 ? projects[(i + 1) % projects.length] : null;
     // Tags in the same colours as on the menu, so a tool looks the same everywhere.
@@ -126,6 +133,10 @@ async function main() {
 
   const homeProjects = projects.map((p) => ({ ...p, cover: p.coverPath }));
   const menu = buildMenu(config, homeProjects);
+
+  // What the chatbot knows (see src/bot-context.mjs and chat-worker/).
+  const botContext = buildBotContext(config, { projects, projectText, resumeRows, aboutText, siteUrl: config.chat?.siteUrl });
+  await writeFile(path.join(DIST, "bot-context.json"), JSON.stringify(botContext));
 
   const home = homePage({ config: site, projects: homeProjects, menu });
   await writeFile(path.join(DIST, "index.html"), bust(home));

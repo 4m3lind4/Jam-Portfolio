@@ -221,6 +221,16 @@ export default {
     },
   },
 
+  // The chatbot behind Jam's phone. `endpoint` is the chat worker's URL
+  // (chat-worker/, deployed to Cloudflare); leave it empty to keep the
+  // "chatbot is still in the kitchen" reply. A CHAT_ENDPOINT environment
+  // variable at build time overrides it, e.g. for a local worker.
+  // `siteUrl` is where the live site is, for links in the bot's answers.
+  chat: {
+    endpoint: "https://jam-chat.jam-portfolio.workers.dev/chat",
+    siteUrl: "https://4m3lind4.github.io/Jam-Portfolio/",
+  },
+
   // The scroll-driven project menu on the home page.
   // Projects come from Notion; each Category becomes a menu section.
   menu: {

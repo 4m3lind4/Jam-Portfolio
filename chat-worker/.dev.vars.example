@@ -1,0 +1,7 @@
+# Copy to .dev.vars for `npx wrangler dev` (it's git-ignored). Never commit a real key.
+# With no key and MOCK=1 the worker answers with a test reply, so you can try
+# the chat and the limits without Gemini.
+MOCK=1
+# GEMINI_API_KEY=paste-your-key-here
+# Use the local build's context instead of the live site's:
+CONTEXT_URL=http://localhost:3000/bot-context.json
