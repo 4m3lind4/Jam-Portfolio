@@ -110,7 +110,7 @@ ${scripts}
 // static/menu-phone.js draws it in 3D and runs the chat.
 function menuPhone(config, root = "") {
   const p = config.menu.phone || {};
-  return `<aside class="jam-phone" aria-label="Text ${esc(config.name)}" data-email="${esc(config.links.email || "")}" data-greeting="${esc(p.greeting || "")}" data-chat="${esc(process.env.CHAT_ENDPOINT || config.chat?.endpoint || "")}">
+  return `<aside class="jam-phone" aria-label="Text ${esc(config.name)}" data-email="${esc(config.links.email || "")}" data-greeting="${esc(p.greeting || "")}" data-chat="${esc(process.env.CHAT_ENDPOINT || config.chat?.endpoint || "")}" data-site="${esc(config.chat?.siteUrl || "")}" data-pages="${esc(JSON.stringify(config.chat?.pages || []))}">
   <div class="jp-bubble bubble">
     <p class="talk-text">${esc(p.bubble || "Feel free to text me any question!")}</p>
     <button class="jp-bubble-close" type="button" aria-label="Dismiss">×</button>

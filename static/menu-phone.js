@@ -77,14 +77,57 @@ function init() {
 
   // ---- The chat
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const linkify = (t) => esc(t)
-    .replace(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, (m) => `<a href="mailto:${m}">${m}</a>`)
-    .replace(/\bhttps?:\/\/[^\s<]+/g, (m) => `<a href="${m}" target="_blank" rel="noopener">${m}</a>`);
+  // A link to one of the site's own pages (the bot writes them in full, as on
+  // the live site) becomes a button under the message, opening that page
+  // here; other links stay in the text and open in a new tab.
+  const site = box.getAttribute("data-site") || "";
+  let pages = [];
+  try { pages = JSON.parse(box.getAttribute("data-pages") || "[]"); } catch (e) {}
+  const scriptUrl = new URL(document.querySelector('script[src*="menu-phone.js"]')?.src || location.href);
+  const siteRoot = new URL(".", scriptUrl).href; // the site's root, wherever it's served
+  function sitePage(url) {
+    if (!site || !url.startsWith(site)) return null;
+    const path = url.slice(site.length).replace(/^index\.html/, "");
+    const page = pages.find((p) => p.path === path) || pages.find((p) => p.path === path.split("#")[0]);
+    return { href: siteRoot + path, title: page ? page.title : "Open this page" };
+  }
+  function linkify(t) {
+    const buttons = [];
+    // A markdown link, if the bot writes one anyway, as plain words and URL.
+    const html = esc(String(t).replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, "$1 $2"))
+      .replace(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, (m) => `<a href="mailto:${m}">${m}</a>`)
+      .replace(/\bhttps?:\/\/[^\s<]+/g, (raw) => {
+        const m = raw.replace(/[).,!?:;'"]+$/, "");
+        const tail = raw.slice(m.length);
+        const page = sitePage(m);
+        if (!page) return `<a href="${m}" target="_blank" rel="noopener">${m}</a>${tail}`;
+        if (!buttons.some((b) => b.href === page.href)) buttons.push(page);
+        return "\u0000" + tail;
+      })
+      // Drop the page links from the sentence (the button says it better),
+      // and any "here:" or "at" left dangling before them.
+      .replace(/(?:\s+(?:(?:check it out|have a look|take a look|see it|read more|find it)\s+)?(?:here|at|on)\b)?:?\s*\u0000/gi, "")
+      .replace(/\s+([.,!?])/g, "$1")
+      .trim();
+    return html + buttons.map((b) => `<a class="jp-link" href="${esc(b.href)}">${esc(b.title)} <span aria-hidden="true">→</span></a>`).join("");
+  }
+  // Following a link to the page you're already on (e.g. the résumé from the
+  // About page) just puts the phone down so you can see it.
+  log.addEventListener("click", (e) => {
+    const a = e.target.closest(".jp-link");
+    if (!a) return;
+    const to = new URL(a.href);
+    if (to.pathname === location.pathname) {
+      e.preventDefault();
+      close();
+      if (to.hash && to.hash !== location.hash) location.hash = to.hash;
+    }
+  });
   function add(from, text) {
     history.push({ from, text });
     const li = document.createElement("li");
     li.className = `jp-msg jp-msg--${from}`;
-    li.innerHTML = linkify(text);
+    li.innerHTML = from === "jam" ? linkify(text) : esc(text);
     log.appendChild(li);
     log.scrollTop = log.scrollHeight;
     return li;

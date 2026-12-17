@@ -127,6 +127,11 @@ html.jp-locked { overflow: hidden; }
 .jp-log { flex: 1; margin: 0; padding: 14px 12px; list-style: none; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
 .jp-msg { max-width: 82%; padding: 8px 12px; border-radius: 17px; font: 400 13.5px/1.38 "DM Sans", sans-serif; overflow-wrap: anywhere; animation: jp-pop 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
 .jp-msg a { color: inherit; font-weight: 700; }
+/* A page on the site the bot points you to: a button under its message. */
+.jp-msg .jp-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 7px 11px; border-radius: 11px; background: var(--jam-pink, #e5567a); color: #fff; font-weight: 700; text-decoration: none; transition: transform 0.15s, filter 0.15s; }
+.jp-msg .jp-link + .jp-link { margin-top: 5px; }
+.jp-msg .jp-link:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.jp-msg .jp-link:focus-visible { outline: 2px solid var(--jp-ink); outline-offset: 2px; }
 .jp-msg--jam { align-self: flex-start; background: var(--jp-cream); color: var(--jp-ink); border-bottom-left-radius: 5px; }
 .jp-msg--you { align-self: flex-end; background: var(--jam-pink, #e5567a); color: #fff; border-bottom-right-radius: 5px; }
 .jp-typing { display: flex; gap: 4px; padding: 12px 14px; }

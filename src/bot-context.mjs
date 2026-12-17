@@ -9,7 +9,8 @@ const MAX_TOTAL_CHARS = 60000;
 
 const plain = (rich = []) => rich.map((t) => t.plain_text).join("").trim();
 
-// Notion blocks as plain text: headings become "## ", list items "- ".
+// Notion blocks as plain text: headings become "### " (under a project's
+// "## " name), list items "- ".
 export function blocksToText(blocks = [], depth = 0) {
   const lines = [];
   for (const b of blocks) {
@@ -20,7 +21,7 @@ export function blocksToText(blocks = [], depth = 0) {
       case "heading_1":
       case "heading_2":
       case "heading_3":
-        if (t) lines.push("", `## ${t}`);
+        if (t) lines.push("", `### ${t}`);
         break;
       case "bulleted_list_item":
       case "numbered_list_item":
@@ -42,9 +43,21 @@ export function blocksToText(blocks = [], depth = 0) {
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
+// The site's pages the bot can link to, by path from the site's root. The
+// phone chat shows a link to one of these as a button with its title.
+export function sitePages(config, projects) {
+  const pages = [{ path: "", title: "The menu of projects" }];
+  if (config.about?.pageId) {
+    pages.push({ path: "about/", title: `About ${config.name}` });
+    pages.push({ path: "about/#resume", title: `${config.name}'s résumé` });
+  }
+  for (const p of projects) pages.push({ path: `projects/${p.slug}/`, title: `${p.title} case study` });
+  return pages;
+}
+
 const clip = (s, n) => (s.length > n ? s.slice(0, n) + " …" : s);
 
-export function buildBotContext(config, { projects, projectText, resumeRows = [], aboutText = "", siteUrl = "" }) {
+export function buildBotContext(config, { projects, pages = [], projectText, resumeRows = [], aboutText = "", siteUrl = "" }) {
   const url = (p) => (siteUrl ? new URL(p, siteUrl).href : p);
   const out = [];
 
@@ -52,6 +65,16 @@ export function buildBotContext(config, { projects, projectText, resumeRows = []
   out.push(config.intro);
   for (const s of config.about?.call?.steps || []) out.push(s.bubble);
   if (aboutText) out.push(aboutText);
+
+  // Facts for the bot that aren't printed on the site (site.config.mjs, chat.notes).
+  const notes = config.chat?.notes || [];
+  if (notes.length) {
+    out.push("", "# More about me (from my résumé)");
+    for (const n of notes) out.push(`- ${n}`);
+  }
+
+  out.push("", "# Pages on the site");
+  for (const pg of pages) out.push(`- ${pg.title}: ${url(pg.path)}`);
 
   out.push("", "# Contact");
   for (const c of config.menu?.contact || []) out.push(`- ${c.text}${/^https?:/.test(c.href) ? ` (${c.href})` : ""}`);
@@ -84,5 +107,5 @@ export function buildBotContext(config, { projects, projectText, resumeRows = []
     if (body) out.push(clip(body, MAX_PROJECT_CHARS));
   }
 
-  return { built: new Date().toISOString(), name: config.name, text: clip(out.join("\n").trim(), MAX_TOTAL_CHARS) };
+  return { built: new Date().toISOString(), name: config.name, pages, text: clip(out.join("\n").trim(), MAX_TOTAL_CHARS) };
 }

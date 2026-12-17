@@ -229,6 +229,17 @@ export default {
   chat: {
     endpoint: "https://jam-chat.jam-portfolio.workers.dev/chat",
     siteUrl: "https://4m3lind4.github.io/Jam-Portfolio/",
+    // Facts the bot can share that aren't printed on the site, one per line.
+    // They aren't shown on any page, but anyone can read them in
+    // bot-context.json, so only add what you're happy to make public.
+    notes: [
+      "WAM: 80.50, GPA: 6.18 (out of 7) at UTS, Bachelor of Information Technology (Interaction Design & Software), February 2024 to present.",
+      "UTS Elite Performer.",
+      "Zone 24 Women in Sports Scholarship.",
+      "Content Creator at Insider (Independent), Sydney, May 2026 to present: research audience behaviour and social trends, then plan, script and produce Instagram reels for international student audiences.",
+      "Administration & Front Desk at Prince of Wales Hospital, Sydney, July 2024 to June 2025: handled 50+ enquiries a day in person and by phone.",
+      "Also use Canva, CapCut, Framer, the Microsoft Office suite, HTML, CSS and JavaScript.",
+    ],
   },
 
   // The scroll-driven project menu on the home page.

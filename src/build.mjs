@@ -17,7 +17,7 @@ import { aboutPage, homePage, kitchenPage, projectPage } from "./templates.mjs";
 import { KITCHENS, storyFromNotion } from "./kitchen.mjs";
 import { buildMenu, pillPalette } from "./menu.mjs";
 import { buildAbout } from "./about.mjs";
-import { blocksToText, buildBotContext } from "./bot-context.mjs";
+import { blocksToText, buildBotContext, sitePages } from "./bot-context.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist");
@@ -112,6 +112,9 @@ async function main() {
     }
   }
   const site = { ...config, about: aboutHtml ? config.about : null };
+  // Pages the chatbot can send visitors to (the phone chat shows them as buttons).
+  const chatPages = sitePages(site, projects);
+  site.chat = { ...config.chat, pages: chatPages };
 
   const projectText = new Map();
   for (const [i, p] of projects.entries()) {
@@ -135,7 +138,7 @@ async function main() {
   const menu = buildMenu(config, homeProjects);
 
   // What the chatbot knows (see src/bot-context.mjs and chat-worker/).
-  const botContext = buildBotContext(config, { projects, projectText, resumeRows, aboutText, siteUrl: config.chat?.siteUrl });
+  const botContext = buildBotContext(config, { projects, pages: chatPages, projectText, resumeRows, aboutText, siteUrl: config.chat?.siteUrl });
   await writeFile(path.join(DIST, "bot-context.json"), JSON.stringify(botContext));
 
   const home = homePage({ config: site, projects: homeProjects, menu });
