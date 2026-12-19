@@ -273,6 +273,9 @@ export default {
     // Projects whose cover is a cut-out (transparent background), by Slug:
     // shown whole on the plate with a shadow that follows its shape.
     cutouts: ["envent"],
+    // A plate for a project, by Slug, in place of the next one in turn
+    // (hearts, platter, scallop, square, rim).
+    plates: { envent: "platter", periodt: "hearts" },
     // Stickers on a dish's plate, by project Slug.
     stickers: { periodt: "Winner Dish for TechFest" },
     // The banner printed at the top of each menu page, by Category. Dishes

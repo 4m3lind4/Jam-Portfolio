@@ -287,7 +287,7 @@
 .transcript h2 { font: 700 52px/1.25 Inter, sans-serif; color: #fff2ee; outline: none; }
 .transcript-text { max-height: 590px; overflow: auto; font: 400 20px/1.45 Inter, sans-serif; color: #fbe8e7; scrollbar-width: thin; scrollbar-color: #f7bdd177 transparent; }
 .transcript-text p { margin: 0 0 12px; }
-.transcript-text strong { font-weight: 700; color: #fff2ee; }
+.transcript-text strong { font-weight: 700; color: #ff4f8b; }
 
 /* ---------- The phone, up close (Figma: Phone · Incoming call / Jam is speaking) ---------- */
 .phone {
@@ -795,21 +795,22 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: #210f1b99;
+  background: #210f1bc2;
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
 .laptop-tip[hidden] { display: none; }
+/* No card: the words sit straight on the darkened, blurred room. */
 .laptop-tip-card {
-  max-width: 360px;
-  padding: 28px 26px 24px;
-  border-radius: 24px;
-  background: var(--glass);
-  border: 1px solid #f6c8d859;
+  max-width: 400px;
   color: #fff4ef;
   text-align: center;
   font: 400 16px/1.45 Inter, sans-serif;
+  text-shadow: 0 1px 14px #210f1b;
 }
+.tip-part[hidden] { display: none; }
+.tip-part + .tip-part { margin-top: 26px; }
+.laptop-tip .gbtn { margin-top: 4px; text-shadow: none; }
 .laptop-tip-icon { margin: 0; font-size: 40px; }
 .laptop-tip h2 { margin: 6px 0 8px; font: 700 24px/1.2 Inter, sans-serif; color: #fff2ee; }
 .laptop-tip p { margin: 0 0 18px; color: #fbe8e7; }

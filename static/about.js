@@ -841,18 +841,24 @@
     layout: function () { return layout; },
   };
 
-  // Phones and small windows get a nudge towards a laptop, once a visit.
+  // Once a visit, on every device: a note to turn the sound up, since the
+  // portfolio talks and clinks. Phones and small windows also get a nudge
+  // towards a laptop.
   var tip = document.querySelector(".laptop-tip");
   if (tip) {
     var seen = false;
-    try { seen = sessionStorage.getItem("jam-laptop-tip") === "1"; } catch (e) {}
-    if (!seen && (NARROW.matches || matchMedia("(pointer: coarse)").matches)) {
+    try { seen = sessionStorage.getItem("jam-intro-tip") === "1"; } catch (e) {}
+    if (!seen) {
+      if (NARROW.matches || matchMedia("(pointer: coarse)").matches) {
+        tip.querySelector(".tip-part--laptop").hidden = false;
+        tip.setAttribute("aria-labelledby", "laptop-tip-title sound-tip-title");
+      }
       tip.hidden = false;
       var close = tip.querySelector("button");
       close.focus({ preventScroll: true });
       close.addEventListener("click", function () {
         tip.hidden = true;
-        try { sessionStorage.setItem("jam-laptop-tip", "1"); } catch (e) {}
+        try { sessionStorage.setItem("jam-intro-tip", "1"); } catch (e) {}
       });
     }
   }
