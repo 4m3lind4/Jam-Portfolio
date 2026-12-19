@@ -1,5 +1,6 @@
 import { esc, isVideo } from "./render.mjs";
 import { artDefs, bookArt } from "./kitchen-art.mjs";
+import { BOARDS, board } from "./board.mjs";
 
 export function zone(config, category) {
   return config.categories[category] || { ...config.defaultCategory, label: category || config.defaultCategory.label };
@@ -224,7 +225,7 @@ const KITCHEN_HEAD = `
   }
 </script>`;
 
-export function kitchenPage({ config, project: p, next, story }) {
+export function kitchenPage({ config, project: p, prev, next, story }) {
   const root = "../../";
   const z = zone(config, p.category);
   const demo = config.demos?.[p.slug];
@@ -330,10 +331,7 @@ ${demo ? `<dialog class="app-box" aria-label="${esc(p.title)} app" data-src="${r
       </div>
     </aside>
   </div>
-  <nav class="case-nav" aria-label="More projects">
-    <a class="case-back" href="../../#projects"><span class="case-nav-label">Back to the</span><span class="case-nav-title">Menu</span></a>
-    ${next ? `<a class="case-next" href="../${esc(next.slug)}/"><span class="case-nav-label">Next course</span><span class="case-nav-title">${esc(next.title)}</span></a>` : ""}
-  </nav>
+  ${caseNav(prev, next)}
 </section>
 </article>`;
 
@@ -350,6 +348,22 @@ ${demo ? `<dialog class="app-box" aria-label="${esc(p.title)} app" data-src="${r
     footer: false,
   });
 }
+
+// Back and forth between projects: the previous one, the menu, the next.
+// With only two projects, previous and next are the same, so only next shows.
+function caseNav(prev, next) {
+  const link = (cls, label, p, arrow) =>
+    `<a class="${cls}" href="../${esc(p.slug)}/"><span class="case-nav-label">${arrow === "←" ? `<span aria-hidden="true">← </span>` : ""}${label}${arrow === "→" ? `<span aria-hidden="true"> →</span>` : ""}</span><span class="case-nav-title">${esc(p.title)}</span></a>`;
+  return `<nav class="case-nav${prev && prev.slug !== next?.slug ? " case-nav--three" : ""}" aria-label="More projects">
+    ${prev && prev.slug !== next?.slug ? link("case-prev", "Previous course", prev, "←") : ""}
+    <a class="case-back" href="../../#projects"><span class="case-nav-label">Back to the</span><span class="case-nav-title">Menu</span></a>
+    ${next ? link("case-next", "Next course", next, "→") : ""}
+  </nav>`;
+}
+
+// The corkboard's fonts and styles (Figma: "Final — vertical corkboard").
+const BOARD_HEAD = `<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=IBM+Plex+Mono:wght@500&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../board.css">`;
 
 // A project's gallery: each piece in a 3D frame (a kiosk on a stand, a
 // freestanding totem, a screen in a wall) that opens in a close-up.
@@ -384,8 +398,11 @@ function gallery(g, root) {
 </section>`;
 }
 
-export function projectPage({ config, project: p, next, contentHtml }) {
+export function projectPage({ config, project: p, prev, next, contentHtml }) {
   const z = zone(config, p.category);
+  // A project with a corkboard (src/board.mjs) shows it in place of the
+  // write-up, the order ticket and the gallery.
+  const hasBoard = Boolean(BOARDS[p.slug]);
   const section = config.menu.sections.find((s) => s.category === p.category);
   const banner = section ? section.banner : config.menu.otherBanner;
   const ticket = [
@@ -406,14 +423,17 @@ export function projectPage({ config, project: p, next, contentHtml }) {
           ${kindTag(z)}
           <h1>${esc(p.title)}</h1>
           ${toolTags(p)}
+          ${hasBoard && BOARDS[p.slug].tagline ? `<p class="case-kicker">${esc(BOARDS[p.slug].tagline)}</p>` : ""}
           ${p.summary ? `<p class="case-summary">${esc(p.summary)}</p>` : ""}
           ${p.role ? `<p class="case-role">${esc(p.role)}${p.year ? `, ${p.year}` : ""}</p>` : ""}
           ${p.link ? `<p class="actions"><a class="btn btn--order" href="${esc(p.link)}" rel="noopener">${linkLabel(p.link)}</a></p>` : ""}
         </div>
       </div>
     </div>
+    <a class="case-scroll" href="#case-start"><span>Scroll to explore</span><span class="case-scroll-arrow" aria-hidden="true">↓</span></a>
   </header>
-  <div class="case-body">
+  <span id="case-start"></span>
+  ${hasBoard ? board(config, p.slug, "../../") : `  <div class="case-body">
     <div class="prose">
       ${contentHtml || `<p class="empty">The full write-up for this project is on its way.</p>`}
     </div>
@@ -425,11 +445,8 @@ export function projectPage({ config, project: p, next, contentHtml }) {
       </div>
     </aside>
   </div>
-  ${config.galleries?.[p.slug] ? gallery(config.galleries[p.slug], "../../") : ""}
-  <nav class="case-nav" aria-label="More projects">
-    <a class="case-back" href="../../#projects"><span class="case-nav-label">Back to the</span><span class="case-nav-title">Menu</span></a>
-    ${next ? `<a class="case-next" href="../${esc(next.slug)}/"><span class="case-nav-label">Next course</span><span class="case-nav-title">${esc(next.title)}</span></a>` : ""}
-  </nav>
+  ${config.galleries?.[p.slug] ? gallery(config.galleries[p.slug], "../../") : ""}`}
+  ${caseNav(prev, next)}
 </article>`;
 
   return layout({
@@ -437,10 +454,10 @@ export function projectPage({ config, project: p, next, contentHtml }) {
     root: "../../",
     title: `${p.title} | ${config.title}`,
     current: "projects",
-    scripts: `<script src="../../talk.js"></script>${config.galleries?.[p.slug] ? `\n<script src="../../gallery.js"></script>` : ""}`,
+    scripts: `<script src="../../talk.js"></script>${hasBoard ? `\n<script src="../../board.js"></script>` : config.galleries?.[p.slug] ? `\n<script src="../../gallery.js"></script>` : ""}`,
     description: p.summary || config.intro,
     body,
-    head: MENU_FONTS,
-    bodyClass: "page-case",
+    head: MENU_FONTS + (hasBoard ? BOARD_HEAD : ""),
+    bodyClass: `page-case${hasBoard ? " page-case--board" : ""}`,
   });
 }

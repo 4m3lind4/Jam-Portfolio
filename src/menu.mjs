@@ -5,7 +5,24 @@ import { zone } from "./templates.mjs";
 
 const PER_PAGE = 2;
 
-// Pill colours from the original menu, assigned to tools in order of first use.
+// A project's tags, the same on the pamphlet, the menu and its own page: the
+// pamphlet's list for that project (site.config.mjs, about.pamphlet.dishes),
+// else its Tools from Notion, in capitals as the pamphlet prints them.
+export function projectTags(config, p) {
+  const dish = config.about?.pamphlet?.dishes?.find((d) => d.slug === p.slug);
+  return dish?.tags || p.tools.map((t) => t.toUpperCase());
+}
+
+// The pamphlet's tag colours (Figma: "Open three-panel pamphlet").
+export const TAG_COLOURS = {
+  "UI DESIGN": { bg: "#560727", ink: "#fff" },
+  "INFORMATION ARCHITECTURE": { bg: "#970000", ink: "#fff" },
+  "UX RESEARCH": { bg: "#ff0065", ink: "#fff" },
+  PROTOTYPING: { bg: "#8ea3af", ink: "#fff" },
+  FRONTEND: { bg: "#c6e2ff", ink: "#4e0223" },
+};
+
+// Pill colours from the original menu, for any other tag, in order of first use.
 const PILLS = [
   { bg: "#4b1726", ink: "#fff" },
   { bg: "#FF0866", ink: "#fff" },
@@ -14,9 +31,11 @@ const PILLS = [
   { bg: "#aeb0ac", ink: "#2C0714" },
 ];
 
-export function pillPalette(projects) {
+export function pillPalette(config, projects) {
   const map = new Map();
-  for (const p of projects) for (const t of p.tools) if (!map.has(t)) map.set(t, PILLS[map.size % PILLS.length]);
+  let other = 0;
+  for (const p of projects)
+    for (const t of projectTags(config, p)) if (!map.has(t)) map.set(t, TAG_COLOURS[t] || PILLS[other++ % PILLS.length]);
   return map;
 }
 
@@ -38,8 +57,8 @@ function sticker(text) {
   return `<span class="dish-sticker"><span class="dish-sticker-top">${esc(top)}</span> ${esc(rest.join(" "))}</span>`;
 }
 
-function dish(p, pills, reverse, plate, label, kind, cutout) {
-  const tags = p.tools
+function dish(config, p, pills, reverse, plate, label, kind, cutout) {
+  const tags = projectTags(config, p)
     .map((t) => {
       const c = pills.get(t);
       return `<span class="tag" style="background:${c.bg};color:${c.ink}">${esc(t)}</span>`;
@@ -87,7 +106,7 @@ function price(slug) {
 
 export function buildMenu(config, projects) {
   const m = config.menu;
-  const pills = pillPalette(projects);
+  const pills = pillPalette(config, projects);
 
   // Dishes are served in the projects' own order (Order in Notion). Each run
   // of neighbouring projects from the same category shares a page and that
@@ -118,7 +137,7 @@ export function buildMenu(config, projects) {
       const withReviews = m.reviews && m.reviews.slug === p.slug;
       const need = withReviews ? 2 : 1;
       if (slots.length + need > PER_PAGE) flush();
-      slots.push(dish(p, pills, slots.length % 2 === 1, PLATES[served++ % PLATES.length], m.stickers?.[p.slug], p.category && zone(config, p.category), m.cutouts?.includes(p.slug)));
+      slots.push(dish(config, p, pills, slots.length % 2 === 1, PLATES[served++ % PLATES.length], m.stickers?.[p.slug], p.category && zone(config, p.category), m.cutouts?.includes(p.slug)));
       if (withReviews) slots.push(reviewsBlock(m.reviews));
     }
     flush();

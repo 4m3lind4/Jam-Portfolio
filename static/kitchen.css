@@ -56,16 +56,25 @@
 }
 .scene-ticket p { margin: 0 0 0.7em; }
 .scene-ticket > :last-child { margin-bottom: 0; }
+/* Headings on the notes: the same face as the project's name. */
 .scene-ticket h2,
 .ticket-title {
-  font-family: var(--script);
-  font-weight: 400;
-  color: var(--ink);
-  line-height: 1.15;
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--maroon);
+  line-height: 1.1;
   letter-spacing: 0;
   margin: 0 0 0.35em;
 }
-.ticket-title { font-size: clamp(2.6rem, 7svh, 3.6rem); }
+/* The project's name: the same heading as on the other project pages. */
+.ticket-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2.25rem, 6svh, 3.5rem);
+  line-height: 1.05;
+  color: var(--maroon);
+  margin-bottom: 0.75rem;
+}
 .scene-ticket h2 { font-size: clamp(1.7rem, 4.4svh, 2.3rem); }
 .ticket-step {
   font-family: var(--font-display);
@@ -287,7 +296,27 @@
   gap: 3rem;
   align-items: start;
 }
-.brought h2 { font-family: var(--script); font-weight: 400; font-size: 2.3rem; margin: 0 0 1rem; color: var(--ink); }
+/* What I brought: a sticky note, taped to the page. */
+.brought {
+  position: relative;
+  padding: 2.25rem 2rem 2rem;
+  background: #f7e6a9;
+  transform: rotate(-1deg);
+  box-shadow: 2px 10px 18px rgba(48, 26, 14, 0.22);
+}
+.brought::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 7rem;
+  height: 1.6rem;
+  margin-left: -3.5rem;
+  background: #eec082e6;
+  box-shadow: 0 1px 2px rgba(48, 26, 14, 0.28);
+  transform: rotate(-4deg);
+}
+.brought h2 { font-family: var(--font-display); font-weight: 700; font-size: 2rem; line-height: 1.1; margin: 0 0 1rem; color: var(--maroon); }
 .brought dl { margin: 0; display: grid; gap: 1rem; }
 .brought dt { font-weight: 700; color: var(--maroon); }
 .brought dd { margin: 0; color: var(--ink); }

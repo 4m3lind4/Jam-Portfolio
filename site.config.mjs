@@ -178,6 +178,19 @@ export default {
     },
   },
 
+  // Corkboards on project pages (src/board.mjs), by project Slug.
+  // swipeshop.short: the SwipeShop YouTube Short, played in the close-up
+  // when the phone video on the board is tapped (any youtube.com/shorts/…
+  // or youtu.be/… link). Left empty, the close-up shows its picture.
+  // swipeshop.app: the live web app, played on a phone in the close-up when
+  // the phone on the board is tapped.
+  boards: {
+    swipeshop: {
+      short: "https://www.youtube.com/shorts/FCeW3ETo3eE",
+      app: "https://4m3lind4.github.io/Woolworths-SwipeShop/web/#/home",
+    },
+  },
+
   // A gallery at the end of a project's page, by project Slug. Each piece is
   // shown in a 3D frame and opens in a close-up with its description:
   //   stand: a monitor on a stand (landscape kiosks)

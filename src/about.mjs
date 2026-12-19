@@ -10,6 +10,7 @@
 // and every position below is in that frame's pixels. static/about.js scales
 // the stage to the window and moves between the views.
 import { esc } from "./render.mjs";
+import { pillPalette, projectTags } from "./menu.mjs";
 
 const ROOM = "about/room/";
 
@@ -111,30 +112,33 @@ function phoneScreen(config, root, call) {
 // a delivery panel, "Other projects" with her details, and "Popular
 // projects" under her logo. The dishes are the projects on Notion, in the
 // config's order. room3d.js also paints this same markup onto the 3D one.
-const TAG = {
-  "UI DESIGN": "#560727",
-  "INFORMATION ARCHITECTURE": "#970000",
-  "UX RESEARCH": "#ff0065",
-  PROTOTYPING: "#8ea3af",
-  FRONTEND: "#c6e2ff",
-};
 const PAMPH = "about/room/pamphlet/";
+// A seal on a dish, as on the menu (config.menu.stickers): "Winner Dish for
+// TechFest" is a script "Winner" over the rest.
+function sticker(text) {
+  if (!text) return "";
+  const [top, ...rest] = text.split(" ");
+  return `<span class="pp-sticker" aria-label="${esc(text)}"><span class="pp-sticker-top">${esc(top)}</span>${esc(rest.join(" "))}</span>`;
+}
 function pamphlet(config, p, projects, root) {
   const bySlug = new Map(projects.map((x) => [x.slug, x]));
+  // Tags and their colours as on the menu and each project's page.
+  const pills = pillPalette(config, projects);
   const dishes = (p.dishes || [])
     .map((d) => ({ d, project: bySlug.get(d.slug) }))
     .filter((x) => x.project)
     .map(({ d, project }) => {
       const cover = project.cover && !/\.(mp4|webm|mov)$/i.test(project.cover) ? `${root}${project.cover}` : "";
       const img = d.image ? `${root}${PAMPH}${d.image}` : cover;
-      const tags = (d.tags || project.tools.map((t) => t.toUpperCase()))
-        .map((t) => `<span class="tag${t === "FRONTEND" ? " tag--light" : ""}" style="background:${TAG[t] || "#560727"}">${esc(t)}</span>`)
+      const tags = projectTags(config, project)
+        .map((t) => `<span class="tag" style="background:${pills.get(t).bg};color:${pills.get(t).ink}">${esc(t)}</span>`)
         .join("");
       return `<a class="dish dish--${esc(project.slug)}" href="${root}projects/${esc(project.slug)}/">
           ${img ? `<span class="dish-pic${d.image ? "" : " dish-pic--cover"}"><img src="${esc(img)}" alt=""></span>` : ""}
           <span class="dish-head">${d.icon ? `<img class="dish-icon" src="${root}${PAMPH}${esc(d.icon)}" alt="">` : ""}<span class="dish-title">${esc(project.title)}</span></span>
           <span class="dish-tags">${tags}</span>
           <span class="dish-blurb">${esc(d.blurb || project.summary)}</span>
+          ${sticker(config.menu?.stickers?.[project.slug])}
         </a>`;
     });
   const popular = dishes.slice(0, 2).join("\n        ");
@@ -175,7 +179,7 @@ function pamphlet(config, p, projects, root) {
         <div class="pp-contact">${contact}</div>
       </div>
       <div class="pp-page pp-page--three">
-        ${stripes(-4.94, 505.398)}
+        ${/* Only down to the sheet's shoulders: any lower, they'd peek out beside it. */ stripes(-4.94, 46.5)}
         <img class="pp-sheet" src="${root}${PAMPH}panel-three.svg" alt="">
         <img class="pp-logo" src="${root}${PAMPH}jam-logo.png" alt="">
         <p class="pp-script pp-script--jam">Jam</p>

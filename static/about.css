@@ -492,8 +492,9 @@
 .pp-script { font: 400 16.78px/normal "Cedarville Cursive", cursive; color: #560727; white-space: nowrap; transform: translateY(-100%); }
 .pp-script--other { left: 15.47px; top: 31.36px; }
 .pp-script--jam { left: 75.42px; top: 78px; }
-.pp-script--popular { left: 1.61px; top: 117.09px; }
-.pp-sheet { left: -4.835px; top: 12.89px; width: 190.814px; height: 487.67px; }
+.pp-script--popular { left: 11px; top: 117.09px; }
+/* The sheet sits inside the page, its own border showing on every side. */
+.pp-sheet { left: 0; top: 12.89px; width: 181.143px; height: 482.838px; }
 .pp-logo { left: 72.84px; top: 20.95px; width: 35.455px; height: 35.455px; object-fit: cover; }
 .pp-contact { left: 0; top: 406.77px; box-sizing: border-box; width: 190.813px; height: 93.795px; padding-top: 1.93px; display: flex; flex-direction: column; align-items: center; background: #4e0223; color: #f9f7ea; font: 400 12.279px/normal Margarine, cursive; letter-spacing: -0.6139px; }
 .pp-contact a { color: inherit; text-decoration: underline; text-underline-offset: 1px; }
@@ -515,7 +516,19 @@
 .dish:focus-visible { outline: 1.5px solid var(--logo-pink); outline-offset: 3px; }
 .dish-tags { align-self: stretch; flex-wrap: wrap; gap: 1.35px; margin-top: 4px; }
 .tag { padding: 2.75px 5.5px; border-radius: 14px; color: #f9f7ea; font: 200 6.25px/5.5px Outfit, sans-serif; letter-spacing: -0.125px; white-space: nowrap; }
-.tag--light { color: #4e0223; }
+
+/* A seal on a dish's picture, as on the menu. */
+.dish { position: relative; }
+.dish > .pp-sticker {
+  position: absolute; top: -8px; left: -4px; z-index: 2;
+  width: 52px; height: 52px; box-sizing: border-box; padding: 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; font: 700 5.6px/1.15 Outfit, sans-serif; letter-spacing: 0.06em; text-transform: uppercase;
+  color: #f9f7ea; background: #ff0866;
+  clip-path: polygon(50% 0%, 61% 8%, 75% 5%, 80% 18%, 93% 23%, 91% 37%, 100% 50%, 91% 63%, 93% 77%, 80% 82%, 75% 95%, 61% 92%, 50% 100%, 39% 92%, 25% 95%, 20% 82%, 7% 77%, 9% 63%, 0% 50%, 9% 37%, 7% 23%, 20% 18%, 25% 5%, 39% 8%);
+  /* Upright, so the 3D pamphlet (painted by paint-html.js) matches. */
+}
+.pp-sticker-top { font: 400 8.5px/1.1 "Cedarville Cursive", cursive; letter-spacing: 0; text-transform: none; }
 .dish-blurb { align-self: stretch; margin-top: 5px; font: 200 11.2px/normal Outfit, sans-serif; letter-spacing: -0.224px; color: #4e0223; text-align: left; }
 .ui-pamphlet .nav-pill--back { top: 910px; }
 

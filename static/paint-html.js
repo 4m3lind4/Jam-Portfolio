@@ -97,7 +97,13 @@ export async function paintHTML(src, scale = 2, canvas = document.createElement(
       ctx.globalAlpha = a;
       if (cs.backgroundColor !== CLEAR) {
         ctx.fillStyle = cs.backgroundColor;
-        box(x, y, w, h, r);
+        // A box cut to a polygon (a scalloped seal) is filled in that shape.
+        const poly = cs.clipPath.startsWith("polygon(") && [...cs.clipPath.matchAll(/(-?[\d.]+)%\s+(-?[\d.]+)%/g)];
+        if (poly && poly.length > 2) {
+          ctx.beginPath();
+          poly.forEach(([, px, py], i) => ctx[i ? "lineTo" : "moveTo"](x + (w * px) / 100, y + (h * py) / 100));
+          ctx.closePath();
+        } else box(x, y, w, h, r);
         ctx.fill();
       }
       const bw = ["Top", "Right", "Bottom", "Left"].map((s) => (cs[`border${s}Style`] === "none" ? 0 : parseFloat(cs[`border${s}Width`]) || 0));
@@ -116,7 +122,8 @@ export async function paintHTML(src, scale = 2, canvas = document.createElement(
       }
       if (node.tagName === "IMG") picture(node, cs, x, y, w, h, r);
       if (cs.overflow !== "visible") {
-        box(x, y, w, h, r);
+        // Clipped inside the border, as the browser does.
+        box(x + bw[3], y + bw[0], w - bw[1] - bw[3], h - bw[0] - bw[2], Math.max(0, r - bw[0]));
         ctx.clip();
       }
       node.childNodes.forEach((c) => walk(c, a));

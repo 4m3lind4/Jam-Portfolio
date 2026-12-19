@@ -1,7 +1,7 @@
 // Builds the static site into dist/ from the Notion "Projects" database.
 //   npm run build        -> real Notion data (needs NOTION_TOKEN and NOTION_DATA_SOURCE_ID)
 //   npm run build:mock   -> sample data from fixtures/, no Notion access needed
-import { mkdir, rm, writeFile, readFile, copyFile, cp } from "node:fs/promises";
+import { mkdir, rm, writeFile, readFile, readdir, copyFile, cp } from "node:fs/promises";
 
 // Every build stamps the site's own stylesheets and scripts with a version, so
 // browsers never pair fresh pages with yesterday's cached CSS or JS.
@@ -15,7 +15,7 @@ import { createNotionSource, toProject, toResumeRow } from "./notion.mjs";
 import { renderBlocks } from "./render.mjs";
 import { aboutPage, homePage, kitchenPage, projectPage } from "./templates.mjs";
 import { KITCHENS, storyFromNotion } from "./kitchen.mjs";
-import { buildMenu, pillPalette } from "./menu.mjs";
+import { buildMenu, pillPalette, projectTags } from "./menu.mjs";
 import { buildAbout } from "./about.mjs";
 import { blocksToText, buildBotContext, sitePages } from "./bot-context.mjs";
 
@@ -71,6 +71,15 @@ async function main() {
   await rm(DIST, { recursive: true, force: true });
   await mkdir(ASSETS, { recursive: true });
   await cp(path.join(ROOT, "static"), DIST, { recursive: true });
+  // Scripts that import the site's own modules get the same version stamp,
+  // so a fresh room3d.js never runs yesterday's paint-html.js or hand3d.js.
+  for (const name of await readdir(DIST)) {
+    if (!name.endsWith(".js")) continue;
+    const file = path.join(DIST, name);
+    const js = await readFile(file, "utf8");
+    const stamped = js.replace(/(from\s+"\.\/(?!vendor\/)[\w-]+\.js)"/g, `$1?v=${VERSION}"`);
+    if (stamped !== js) await writeFile(file, stamped);
+  }
   await mkdir(path.join(DIST, "vendor"), { recursive: true });
   for (const file of ["gsap.min.js", "ScrollTrigger.min.js"]) {
     await copyFile(path.join(ROOT, "node_modules/gsap/dist", file), path.join(DIST, "vendor", file));
@@ -122,10 +131,11 @@ async function main() {
     projectText.set(p.slug, blocksToText(blocks));
     const prefixAsset = async (url, kind) => fromRoot(await asset(url, kind), "../../");
     const next = projects.length > 1 ? projects[(i + 1) % projects.length] : null;
-    // Tags in the same colours as on the menu, so a tool looks the same everywhere.
-    const pills = pillPalette(projects);
-    const tags = p.tools.map((t) => ({ name: t, ...pills.get(t) }));
-    const page = { config: site, project: { ...p, tags, cover: fromRoot(p.coverPath, "../../") }, next };
+    const prev = projects.length > 1 ? projects[(i - 1 + projects.length) % projects.length] : null;
+    // The same tags, in the same colours, as on the pamphlet and the menu.
+    const pills = pillPalette(config, projects);
+    const tags = projectTags(config, p).map((t) => ({ name: t, ...pills.get(t) }));
+    const page = { config: site, project: { ...p, tags, cover: fromRoot(p.coverPath, "../../") }, prev, next };
     const html = KITCHENS[p.slug]
       ? kitchenPage({ ...page, story: await storyFromNotion(KITCHENS[p.slug], blocks, prefixAsset) })
       : projectPage({ ...page, contentHtml: await renderBlocks(blocks, prefixAsset) });

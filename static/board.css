@@ -1,0 +1,235 @@
+/* A project's case study as a corkboard (Figma: "Final — vertical corkboard").
+   Everything on the cork is in Figma's pixels; board.js zooms the cork to fit
+   the page, and below 760px stacks the pieces in reading order. */
+
+.board {
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --inter: "Inter", "Helvetica Neue", Arial, sans-serif;
+  background: #f8f6e8;
+  padding: 20px 0;
+  overflow: hidden;
+}
+
+.cork {
+  position: relative;
+  width: 1905px;
+  height: 2245px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  border: 2px solid #754b35;
+  border-radius: 8px;
+  overflow: clip;
+  background: linear-gradient(to right, #bd8657, #cb9867 53%, #b77d50);
+  color: #361e26;
+}
+.cork-layer { position: absolute; left: -2px; top: -2px; width: 1856px; height: 2245px; pointer-events: none; }
+.cork p, .cork h2, .cork h3 { margin: 0; }
+
+/* Headings and labels on the cork. */
+.board-head > *, .board-index, .board-hint, .stage-head { position: absolute; }
+.board-title { width: 1260px; font: 700 48px/54px Univers, "Helvetica Neue", Arial, sans-serif; letter-spacing: -0.8px; color: #361e26; }
+.board-intro { width: 1140px; font: 400 20px/27px var(--inter); color: #361e26; }
+.board-tag { font: 500 16px/22px var(--mono); letter-spacing: 1.3px; text-align: right; white-space: pre; color: #361e26; }
+.board-index, .board-hint { font: 500 15px/20px var(--mono); letter-spacing: 1.4px; color: #3c2220; white-space: pre; }
+
+.stage-head { width: 438px; height: 54.02px; background: #4b2330; filter: drop-shadow(0 2.19px 1.825px #301a0e47); }
+.stage-head h2 { font-size: 0; }
+.stage-n { position: absolute; left: 37.96px; top: 14.6px; font: 500 16.06px/21.9px var(--mono); letter-spacing: 0.73px; color: #fad69d; }
+.stage-title { position: absolute; left: 79.57px; top: 12.41px; width: 344.56px; font: 700 20.44px/25.55px var(--inter); color: #fff5e6; }
+
+/* Pins. Figma's pin shadows follow the artwork, so they are drop-shadows. */
+.pin { position: absolute; pointer-events: none; filter: drop-shadow(1.16px 1.94px 1.16px #301a0e47); }
+.pin--tack { filter: none; }
+/* Layers: pictures that open (and their aura) at the bottom, then the notes
+   and headings, then pins, tape and stickers on top, so a hovered picture's
+   aura never covers anything you'd read. */
+.pc--still, .stage-head { z-index: 2; }
+.board-stage > .pin, .board-art { z-index: 3; }
+
+/* A piece: placed by left/top, turned by --rot, with a button over it. */
+.pc { position: absolute; transform: rotate(var(--rot, 0deg)); filter: var(--shadow, none); }
+.pc-body { position: relative; width: 100%; }
+.pc-hit {
+  position: absolute; inset: -6px; z-index: 3;
+  padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 4px;
+}
+.pc-hit:focus { outline: none; }
+/* Hovered, a piece that opens gets a pink aura, like the things you can pick
+   up in the About room: a warm-pink line in a dark edge, and a soft glow. */
+.pc:not(.pc--still) .pc-body { transition: box-shadow 0.2s; }
+.pc:not(.pc--still):hover .pc-body, .pc:has(.pc-hit:focus-visible) .pc-body {
+  box-shadow: 0 0 0 3px #330d1bb3, 0 0 0 8.5px #ffc2d6, 0 0 0 11px #330d1bb3, 0 0 28px 12px #ff4f8b80;
+}
+
+/* Notes: paper with masking tape. */
+.note {
+  position: relative;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 20px 24px 19px;
+  filter: drop-shadow(2px 8px 6.5px #301a0e47);
+}
+.note-kicker { font: 500 12px/16px var(--mono); letter-spacing: 1.15px; color: #792d3a; }
+.note-title { font: 700 27px/31px var(--inter); letter-spacing: -0.5px; color: #311a22; }
+.note-text { font: 400 19px/27px var(--inter); color: #311a22; }
+.note--hashtag { height: 56px; gap: 3px; padding: 15px 24px 19px; background: #faf0dd; }
+.note--hashtag .note-text { font-size: 11px; }
+.tape {
+  position: absolute; right: 37.1px; top: -13.67px;
+  width: 106px; height: 25px;
+  background: #eec082e6; box-shadow: 0 1px 2px #301a0e47;
+  transform: rotate(-5deg);
+}
+
+/* Photos and sheets in a paper border. */
+.paper { position: absolute; inset: 0; }
+.photo-img { position: absolute; overflow: hidden; }
+.photo-img img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.photo-img--crop img { inset: auto; object-fit: fill; }
+.photo-cap { position: absolute; font-family: var(--mono); font-weight: 500; line-height: normal; color: #3c2220; white-space: nowrap; }
+
+.paper--polaroid { background: #fbf3df; }
+.photo-rule { position: absolute; background: #d3b293; }
+.polaroid-n { position: absolute; font: 500 11.262px/16.188px var(--mono); letter-spacing: 0.7038px; color: #7c2636; }
+.polaroid-title { position: absolute; font: 700 15px/17px var(--inter); color: #361e26; }
+
+.brand-title { position: absolute; left: 8.95px; top: 8.23px; font: 700 8.591px/10.738px var(--inter); color: #361e26; }
+.brand-art { position: absolute; left: 10.02px; top: 24.7px; width: 391.955px; height: 270.252px; }
+
+/* The software note is one picture, exported with its pin and shadow. */
+.software-art { position: absolute; left: -5.3px; top: -5.22px; width: 372.67px; max-width: none; }
+
+.formats-label { position: absolute; left: 14.88px; top: 22px; font: 500 9.059px/12.941px var(--mono); letter-spacing: 0.8412px; color: #7c2636; }
+.formats-kiosk { position: absolute; left: 10.57px; top: 111.47px; width: 164px; height: 136px; object-fit: cover; transform: rotate(1.1deg); }
+.formats-mobile { position: absolute; left: 178.67px; top: 4.93px; width: 150.34px; height: 319.1px; object-fit: cover; transform: rotate(1.1deg); }
+.formats-bulb { position: absolute; left: 115.2px; top: 43.15px; width: 64px; height: 92.26px; transform: rotate(-10.9deg); filter: drop-shadow(1.247px 2.494px 1.45px #301a0e47); }
+.formats-cap { position: absolute; width: 80.882px; font: 500 10.353px/14.235px var(--mono); letter-spacing: 0.6471px; text-align: center; color: #7c2636; }
+.formats-cap--kiosk { left: 49.78px; top: 316.65px; }
+.formats-cap--mobile { left: 197.93px; top: 317.49px; }
+.formats-rule { position: absolute; left: 11.58px; top: 342.73px; width: 300.235px; height: 0.647px; background: #cba99c; }
+.formats-quote { position: absolute; left: 11.58px; top: 355.67px; width: 300.235px; font: 600 16.824px/20.706px Fraunces, Georgia, serif; text-align: center; white-space: pre; color: #361e26; font-variation-settings: "SOFT" 0, "WONK" 1; }
+
+/* ---- Stacked, on narrow screens ------------------------------------------ */
+.board.is-stacked { padding: 0; }
+.board.is-stacked .cork {
+  width: auto; height: auto; margin: 0; padding: 32px 16px 48px;
+  border-radius: 0; border-width: 2px 0;
+  display: flex; flex-direction: column; align-items: center; gap: 36px;
+}
+.board.is-stacked .cork-layer { width: 100%; height: auto; }
+.board.is-stacked .cork-thread, .board.is-stacked .board-hint { display: none; }
+.board.is-stacked .board-head { align-self: stretch; display: grid; gap: 8px; }
+.board.is-stacked .board-head > *,
+.board.is-stacked .board-index,
+.board.is-stacked .stage-head,
+.board.is-stacked .pc { position: relative; left: auto !important; top: auto !important; right: auto !important; }
+.board.is-stacked .board-title { width: auto; font-size: 34px; line-height: 38px; }
+.board.is-stacked .board-intro { width: auto; font-size: 17px; line-height: 24px; }
+.board.is-stacked .board-tag { order: -1; text-align: left; font-size: 12px; }
+.board.is-stacked .board-index { align-self: flex-start; margin-top: 12px; }
+.board.is-stacked .board-stage { display: contents; }
+.board.is-stacked .board-stage > .pin { display: none; }
+.board.is-stacked .stage-head { align-self: stretch; width: auto; margin-top: 16px; }
+.board.is-stacked .stage-title { width: auto; right: 16px; }
+.board.is-stacked .pc--note { width: min(100%, 560px) !important; }
+.board.is-stacked .pc { flex: none; }
+
+/* ---- Close-up --------------------------------------------------------------- */
+.board-box {
+  width: min(68rem, 94vw); max-height: 94vh; padding: 0; border: 0; border-radius: 18px;
+  background: #f8f6e8; color: #361e26; overflow: auto;
+}
+/* The picture on top, its words underneath. */
+.board-box[open] { display: grid; grid-template-columns: 1fr; animation: board-in 0.3s cubic-bezier(.2, .8, .2, 1); }
+.board-box::backdrop { background: rgba(14, 4, 9, 0.78); }
+.board-box-stage {
+  display: grid; place-items: center; min-height: 18rem; padding: 2.5rem;
+  background: linear-gradient(to right, #bd8657, #cb9867 53%, #b77d50);
+}
+.board-box-stage > img { display: block; max-width: 100%; max-height: 62vh; object-fit: contain; background: #fbf2de; padding: 10px; box-shadow: 2px 8px 14px #301a0e55; }
+.board-box-stage > .pc-body { flex: none; filter: drop-shadow(2px 8px 7px #301a0e55); }
+.board-box-copy { padding: 1.25rem 2rem 1.75rem; font-family: var(--inter); }
+.board-box-copy h3 { margin: 0 0 0.6rem; font: 700 1.5rem/1.2 var(--inter); color: #311a22; }
+.board-box-copy p { margin: 0 0 0.8rem; font-size: 1.05rem; line-height: 1.55; }
+.board-box-copy a { color: #792d3a; font-weight: 700; }
+.board-close {
+  position: absolute; top: 0.6rem; right: 0.75rem; z-index: 2;
+  width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%;
+  background: #4b2330; color: #fff5e6; font-size: 1.6rem; line-height: 1; cursor: pointer;
+}
+.board-close:hover, .board-close:focus-visible { background: var(--jam-pink, #e5567a); }
+.board-close:focus { outline: none; }
+.board-close:focus-visible { box-shadow: 0 0 0 3px #f8f6e8, 0 0 0 5.5px #ffc2d6; }
+.board-box:focus { outline: none; }
+@keyframes board-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+@media (max-width: 760px) {
+  .board-box-stage { padding: 2.75rem 1rem 1.5rem; min-height: 0; }
+  .board-box-copy { padding: 1.25rem 1.25rem 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc .pc-body, .board-box[open] { transition: none; animation: none; }
+}
+
+/* ---- Woolworths board ------------------------------------------------------ */
+.note-text p { margin: 0; }
+.note-text ol, .note-text ul { margin: 0; padding-left: 28.5px; }
+.note-gap { height: 27px; }
+.note-text strong { font-weight: 700; color: var(--jam-pink-dark, #b3124e); }
+.board-art { position: absolute; pointer-events: none; }
+.board-art > img { display: block; width: 100%; height: 100%; }
+.pc--phone .pc-body { box-sizing: border-box; border: 5px solid #000; border-radius: 20px; overflow: hidden; }
+.pc--phone .pc-body > img { object-fit: fill; }
+.loose-tape { background: #eec082e6; box-shadow: 0 1px 2px #301a0e47; }
+.big-pin .pin { filter: drop-shadow(1.96px 3.27px 1.96px #301a0e47); }
+.pc--image .pc-body, .pc--image .pc-body > img { width: 100%; height: 100%; }
+.pc--image .pc-body > img { display: block; object-fit: cover; }
+.board.is-stacked .string,
+.board.is-stacked .big-pin,
+.board.is-stacked .loose-tape,
+.board.is-stacked .cartology { display: none; }
+.board.is-stacked .board-art { position: relative; left: auto !important; top: auto !important; }
+
+/* A YouTube Short and a slide deck in the close-up. */
+.board-box-stage > .board-video { width: min(100%, 22rem); aspect-ratio: 9 / 16; max-height: 62vh; border: 0; border-radius: 14px; background: #000; }
+.board-box.is-deck[open] { width: min(76rem, 96vw); }
+.board-deck { display: grid; gap: 0.75rem; justify-items: center; width: 100%; }
+.board-deck-slide { padding: 0; border: 0; background: none; cursor: pointer; width: 100%; }
+.board-deck-slide img { display: block; width: 100%; max-height: 62vh; object-fit: contain; border-radius: 6px; box-shadow: 2px 8px 14px #301a0e55; background: #fff; }
+.board-deck-nav { display: flex; align-items: center; gap: 1rem; font: 500 0.95rem var(--mono); color: #fff5e6; }
+.board-deck-nav button {
+  width: 2.6rem; height: 2.6rem; border: 0; border-radius: 50%;
+  background: #4b2330; color: #fff5e6; font-size: 1.3rem; cursor: pointer;
+}
+.board-deck-nav button:hover:not(:disabled), .board-deck-nav button:focus-visible { background: var(--jam-pink, #e5567a); }
+.board-deck-nav button:disabled { opacity: 0.4; cursor: default; }
+/* Stacked, the cork grows with its pieces, and notes with their text. */
+.board.is-stacked .cork { height: auto !important; }
+.board.is-stacked .cork > *, .board.is-stacked .board-stage > * { flex: none; }
+.board.is-stacked .pc--note,
+.board.is-stacked .pc--note .pc-body,
+.board.is-stacked .pc--note .note { height: auto !important; }
+.board.is-stacked .stage-head { height: 54px !important; }
+.board.is-stacked .stage-head { width: auto !important; }
+
+/* A sticker on a polaroid: there's a website about the project. It opens the
+   polaroid's close-up, which links to it. */
+.board-sticker {
+  border: 0; cursor: zoom-in;
+  position: absolute; z-index: 5; right: -22px; top: -26px;
+  width: 104px; aspect-ratio: 1;
+  display: grid; place-content: center; padding: 16px; box-sizing: border-box;
+  font: 700 10px/1.15 var(--inter); letter-spacing: 0.06em; text-transform: uppercase; text-align: center;
+  color: #fff5e6; background: #ff0866; text-decoration: none;
+  clip-path: polygon(50% 0%, 61% 8%, 75% 5%, 80% 18%, 93% 23%, 91% 37%, 100% 50%, 91% 63%, 93% 77%, 80% 82%, 75% 95%, 61% 92%, 50% 100%, 39% 92%, 25% 95%, 20% 82%, 7% 77%, 9% 63%, 0% 50%, 9% 37%, 7% 23%, 20% 18%, 25% 5%, 39% 8%);
+  transform: rotate(12deg); transition: transform 0.25s;
+  filter: drop-shadow(0 4px 6px rgba(44, 7, 20, 0.35));
+}
+.board-sticker-top { display: block; font: 400 17px/1.1 "Cedarville Cursive", "Snell Roundhand", cursive; letter-spacing: 0; text-transform: none; }
+.board-sticker:hover, .board-sticker:focus-visible { transform: rotate(4deg) scale(1.08); outline: none; }
+
+/* The live app on a phone, in the close-up. */
+.board-app {
+  width: 410px; height: 864px; box-sizing: border-box;
+  border: 10px solid #111; border-radius: 42px; overflow: hidden; background: #fff;
+  box-shadow: 2px 10px 22px #301a0e66;
+}
+.board-app iframe { display: block; width: 100%; height: 100%; border: 0; }
