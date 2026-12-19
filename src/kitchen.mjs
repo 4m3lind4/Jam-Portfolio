@@ -19,6 +19,8 @@ export const KITCHENS = {
     ],
     // What bakes in the oven: the low-fi sketch, then the Figma mid-fi.
     oven: { lo: "kitchen/designs/periodt-lofi-cycle.png", mid: "kitchen/designs/periodt-mid-cycle.png" },
+    // The cutting board and mixing bowl use these 3D models (static/kitchen3d.js).
+    credits: `3D models, all CC BY 4.0: <a href="https://sketchfab.com/3d-models/strawberry-dd6a424807614544835c8cc4529d6f0d" rel="noopener">Strawberry</a> by gelmi.com.br, <a href="https://sketchfab.com/3d-models/milk-carton-713643151cce41798f6dfb98bbff09cb" rel="noopener">Milk Carton</a> by Chris, <a href="https://sketchfab.com/3d-models/basic-bowl-d6af7797763d41d3a89af10d726e2256" rel="noopener">Basic Bowl</a> by Blender3D, <a href="https://sketchfab.com/3d-models/egg-box-39fcb564613c45c1a2689410fb49c6f0" rel="noopener">Egg box</a> by Antoine Dresen, <a href="https://sketchfab.com/3d-models/beko-oven-7a421e1163c344fb81f4dff3bfedd52f" rel="noopener">Beko Oven</a> by pavel, <a href="https://sketchfab.com/3d-models/cheesecake-pan-with-removable-bottom-f077b66136214145bd61bfb05af470d3" rel="noopener">Cheesecake pan with removable bottom</a> by wheelsflash, <a href="https://sketchfab.com/3d-models/strawberry-cake-90b03e4e1ce24f5592bbfbb15b41c442" rel="noopener">strawberry Cake</a> by Siavash Razavi. Sounds from Freesound.`,
     heading: "A Period Tracker Designed Around Athletic Performance",
     role: "UX/UI Designer · Developer · Team Coordinator",
     course: "Introduction to iOS Development, UTS",
@@ -60,6 +62,7 @@ export const KITCHENS = {
       {
         id: "development",
         art: ovenArt,
+        opts: { produce: "cake" },
         step: "04",
         title: "Product Development",
         kicker: "Translating the design into a working product",
@@ -71,6 +74,7 @@ export const KITCHENS = {
       {
         id: "plated",
         art: plateArt,
+        opts: { produce: "cake" },
         step: "05",
         title: "Final Product",
         html: `<p>The final concept provided athletes with cycle-related information alongside training and exercise guidance.</p>

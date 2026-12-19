@@ -312,12 +312,28 @@
       gsap.set(inside, { opacity: 0 });
     }
     tl.to(chips, { y: 0, rotation: 0, duration: 0.7, ease: "bounce.out", stagger: 0.16 });
+    var cursor = 1.7;
     chips.forEach(function (c, i) {
       var x = +c.dataset.x;
       var y = +c.dataset.y;
-      var at = 1.7 + i * STEP;
+      var at = cursor;
+      cursor += STEP;
       var whole = c.querySelector(".whole");
       var cut = c.querySelector(".cut");
+      if (real && cut && c.hasAttribute("data-aside")) {
+        // The milk: it tips over the bowl and pours for a while, stands back
+        // up, and is put down on the counter beside the bowl, label and all off.
+        cursor += 0.7;
+        tl.to(c, { x: 455 - x, y: 230 - y, rotation: 0, duration: 0.25, ease: "power2.out" }, at)
+          .to(c.querySelectorAll(":scope > rect, :scope > text"), { autoAlpha: 0, duration: 0.1 }, at + 0.2)
+          .set(whole, { autoAlpha: 0 }, at + 0.25)
+          .set(cut, { autoAlpha: 1 }, at + 0.25)
+          .to(inside[i], { opacity: 1, duration: 0.4 }, at + 0.4)
+          .set(cut, { autoAlpha: 0 }, at + 0.95)
+          .set(whole, { autoAlpha: 1 }, at + 0.95)
+          .to(c, { x: 700 - x, y: 533 - y, duration: 0.4, ease: "power2.inOut" }, at + 1);
+        return;
+      }
       if (real && cut) {
         // Over the bowl, it cracks or tips, then goes in.
         tl.to(c, { x: 400 - x, y: 250 - y, rotation: 0, duration: 0.25, ease: "power2.out" }, at)
@@ -331,7 +347,7 @@
       if (real) tl.to(inside[i], { opacity: 1, duration: 0.1 }, at + 0.36);
       else tl.fromTo($(".batter"), { attr: { cy: 350 } }, { attr: { cy: 346 }, duration: 0.09, yoyo: true, repeat: 1, immediateRender: false }, at + 0.35);
     });
-    var mixAt = 1.7 + chips.length * STEP + 0.4;
+    var mixAt = cursor + 0.4;
     var shift = mixAt - 2.9;
     tl.to(whisk, { y: 340, autoAlpha: 1, duration: 0.35, ease: "power2.out" }, mixAt)
       .to($(".swirl"), { opacity: 1, duration: 0.3 }, mixAt + 0.2);

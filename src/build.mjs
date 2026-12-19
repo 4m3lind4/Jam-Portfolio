@@ -86,6 +86,15 @@ async function main() {
   }
   // three.js, for the About page's living room.
   await copyFile(path.join(ROOT, "node_modules/three/build/three.module.min.js"), path.join(DIST, "vendor", "three.module.min.js"));
+  // The glTF loader and its helpers, for the kitchen's 3D ingredients. Their
+  // bare "three" imports point at the copy above, since there's no bundler.
+  for (const file of ["loaders/GLTFLoader.js", "utils/BufferGeometryUtils.js", "libs/meshopt_decoder.module.js", "environments/RoomEnvironment.js"]) {
+    const js = await readFile(path.join(ROOT, "node_modules/three/examples/jsm", file), "utf8");
+    await writeFile(
+      path.join(DIST, "vendor", path.basename(file)),
+      js.replace(/from\s+['"]three['"]/g, "from './three.module.min.js'").replace(/['"]\.\.\/utils\/BufferGeometryUtils\.js['"]/g, "'./BufferGeometryUtils.js'")
+    );
+  }
 
   const pages = await source.queryProjects();
   const projects = pages.map(toProject);

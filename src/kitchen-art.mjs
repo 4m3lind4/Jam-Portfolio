@@ -41,6 +41,11 @@ const hand = (root, name, px, py, scale, turn = 0, mirror = false) => {
   return `<image href="${root}kitchen/${file}" width="${w}" height="${h}" mask="url(#k-arm)" transform="rotate(${turn}) scale(${mirror ? -scale : scale} ${scale}) translate(${-px} ${-py})"/>`;
 };
 
+// A drawing in two layers inside one box: `base` behind, `top` in front, so a
+// canvas can go between them (static/kitchen3d.js puts the 3D food there).
+const stack = (name, base, top, data = "") =>
+  `<div class="art art--${name} art--stack"${data}><div class="art-box">${stage(name, base)}${stage(name + "-top", top)}</div></div>`;
+
 const shadow = (cx, cy, rx, ry, cls = "") =>
   `<ellipse class="k-shadow ${cls}" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`;
 
@@ -231,6 +236,13 @@ const raspberries = (cx, cy) => `<g>${[[-16, 6], [16, 8], [0, -10]].map(([dx, dy
 }).join("")}</g>`;
 const brokenRaspberries = (cx, cy) => `<g>${[[-24, 10], [-8, 14], [8, 12], [24, 8], [-14, 0], [12, -2], [0, 4]].map(([a, b], i) => `<circle cx="${cx + a}" cy="${cy + b + 6}" r="${i % 2 ? 4.5 : 5.5}" fill="url(#k-rasp)"/>`).join("")}<ellipse cx="${cx}" cy="${cy + 20}" rx="30" ry="5" fill="#c2185b" opacity=".35"/></g>`;
 const egg = (cx, cy) => `<g><ellipse cx="${cx}" cy="${cy}" rx="22" ry="28" fill="url(#k-egg)"/><ellipse cx="${cx - 7}" cy="${cy - 11}" rx="6" ry="9" fill="#fff" opacity=".6"/></g>`;
+// A six-egg carton, seen from the front: the lid's dome over a row of cups.
+const eggBox = (cx, cy) => `<g>
+  <path d="M${cx - 44},${cy + 30} L${cx - 40},${cy + 6} H${cx + 40} L${cx + 44},${cy + 30} Z" fill="#cfc6b4"/>
+  ${[-30, -10, 10, 30].map((dx) => `<path d="M${cx + dx - 9},${cy + 8} Q${cx + dx},${cy + 34} ${cx + dx + 9},${cy + 8}" fill="#bdb3a0"/>`).join("")}
+  <path d="M${cx - 42},${cy + 8} C${cx - 42},${cy - 10} ${cx - 30},${cy - 16} ${cx},${cy - 16} C${cx + 30},${cy - 16} ${cx + 42},${cy - 10} ${cx + 42},${cy + 8} Z" fill="#e6dfcf"/>
+  <rect x="${cx - 18}" y="${cy - 10}" width="36" height="12" rx="3" fill="#7fb24a"/>
+</g>`;
 const crackedEgg = (cx, cy) => `<g>
   <path d="M${cx - 30},${cy + 18} C${cx - 36},${cy - 4} ${cx - 8},${cy - 14} ${cx + 6},${cy - 8} C${cx + 30},${cy - 14} ${cx + 38},${cy + 10} ${cx + 22},${cy + 22} C${cx + 6},${cy + 30} ${cx - 20},${cy + 30} ${cx - 30},${cy + 18} Z" fill="#fffdf6"/>
   <circle cx="${cx + 2}" cy="${cy + 6}" r="12" fill="url(#k-yolk)"/><circle cx="${cx - 2}" cy="${cy + 2}" r="3.5" fill="#fff" opacity=".6"/>
@@ -252,7 +264,7 @@ const pouredMilk = (cx, cy) => `<g>
 // Board ingredients, whole and cut, by dish.
 const BOARDS = {
   savoury: [[berries, halvedBerries], [tomato, cutTomatoHalves], [potato, cutPotatoHalves], [tomato, cutTomatoHalves], [potato, cutPotatoHalves]],
-  cake: [[egg, null], [milk, null], [strawberry, cutStrawberryHalves], [raspberries, brokenRaspberries], [strawberry, cutStrawberryHalves]],
+  cake: [[eggBox, null], [milk, null], [strawberry, cutStrawberryHalves], [raspberries, brokenRaspberries], [strawberry, cutStrawberryHalves]],
 };
 // What falls into the mixing bowl, by dish.
 const BOWLS = {
@@ -286,7 +298,7 @@ export const boardArt = (root, labels = SLICES, shots, opts = {}) => {
     const high = i % 2 === 1;
     return `<g class="slice" data-i="${i}">
       ${i === 0 && !opts.produce ? `<path d="M${x + 6},428 C${x - 34},400 ${x - 44},444 ${x - 66},416 C${x - 40},452 ${x - 34},462 ${x + 6},454 Z" fill="#7d9a54"/>` : ""}
-      ${opts.produce ? (() => { const [whole, cut] = BOARDS[opts.produce][i % 5]; return `<g class="whole">${whole(x + w / 2, 448)}</g>${cut ? `<g class="cut" opacity="0">${cut(x + w / 2, 450)}</g>` : ""}`; })() : `<rect x="${x}" y="412" width="${w}" height="66" rx="${i === 0 || i === 4 ? 26 : 8}" fill="url(#k-veg)"/>
+      ${opts.produce ? (() => { const [whole, cut] = BOARDS[opts.produce][i % 5]; return `<g class="produce"><g class="whole">${whole(x + w / 2, 448)}</g>${cut ? `<g class="cut" opacity="0">${cut(x + w / 2, 450)}</g>` : ""}</g>`; })() : `<rect x="${x}" y="412" width="${w}" height="66" rx="${i === 0 || i === 4 ? 26 : 8}" fill="url(#k-veg)"/>
       <ellipse cx="${x + w - 3}" cy="445" rx="9" ry="31" fill="#ffc2d6" opacity="${i === 4 ? 0 : 1}"/>
       <rect x="${x + 8}" y="420" width="${w - 22}" height="8" rx="4" fill="#fff" opacity=".35"/>`}
       <g class="slice-tag">
@@ -296,7 +308,7 @@ export const boardArt = (root, labels = SLICES, shots, opts = {}) => {
       </g>
     </g>`;
   }).join("");
-  return stage("board", `
+  return stack("board", `
     ${shadow(400, 546, 350, 14)}
     <path d="M90,470 H710 L752,520 H48 Z" fill="url(#k-wood)"/>
     <rect x="48" y="520" width="704" height="20" rx="3" fill="#7d5733"/>
@@ -305,9 +317,9 @@ export const boardArt = (root, labels = SLICES, shots, opts = {}) => {
     ${labels.slice(0, 4).map((_, i) => {
       const x = x0 + (i + 1) * w + i * gap + gap / 2;
       return `<g class="juice" fill="#ff4f8b" opacity="0"><ellipse cx="${x - 14}" cy="496" rx="9" ry="3.5"/><ellipse cx="${x + 12}" cy="504" rx="5" ry="2.5"/><circle cx="${x - 2}" cy="489" r="2.5"/></g>`;
-    }).join("")}
+    }).join("")}`, `
     <g class="knife" transform="translate(470 60)">${hand(root, "knife", 380.7, 30.7, 0.5, -95)}</g>
-    <g class="towel" transform="translate(400 1100)">${hand(root, "cloth", 280, 300, 0.36)}</g>`);
+    <g class="towel" transform="translate(400 1100)">${hand(root, "cloth", 280, 300, 0.36)}</g>`, opts.produce ? ` data-produce="${opts.produce}"` : "");
 };
 
 // `opts.chips` (five short names) fall into the bowl and mix into `opts.result`.
@@ -316,29 +328,33 @@ export const bowlArt = (root, labels, shots, opts = {}) => {
   const chips = (opts.chips || FOLDS).map((name, i) => {
     const x = [150, 400, 650, 215, 585][i];
     const y = [120, 80, 120, 222, 222][i];
-    return `<g class="chip" data-x="${x}" data-y="${y}">
-      ${opts.produce ? (() => { const k = BOWLS[opts.produce][i % BOWLS[opts.produce].length]; return Array.isArray(k) ? `<g class="whole">${k[0](x, y - 44)}</g><g class="cut" opacity="0">${k[1](x, y - 44)}</g>` : k(x, y - 44); })() : `<circle cx="${x}" cy="${y - 42}" r="22" fill="url(#k-veg)"/><ellipse cx="${x - 6}" cy="${y - 49}" rx="9" ry="5" fill="#fff" opacity=".4"/>`}
+    // The milk pours, then stands back on the counter beside the bowl (static/kitchen.js).
+    const aside = opts.produce === "cake" && i === 1 ? " data-aside" : "";
+    return `<g class="chip" data-x="${x}" data-y="${y}"${aside}>
+      ${opts.produce ? (() => { const k = BOWLS[opts.produce][i % BOWLS[opts.produce].length]; return `<g class="produce">${Array.isArray(k) ? `<g class="whole">${k[0](x, y - 44)}</g><g class="cut" opacity="0">${k[1](x, y - 44)}</g>` : k(x, y - 44)}</g>`; })() : `<circle cx="${x}" cy="${y - 42}" r="22" fill="url(#k-veg)"/><ellipse cx="${x - 6}" cy="${y - 49}" rx="9" ry="5" fill="#fff" opacity=".4"/>`}
       <rect x="${x - 88}" y="${y - 18}" width="176" height="38" rx="19" fill="#f9f7eb"/>
       <text x="${x}" y="${y + 7}" text-anchor="middle" class="k-sans" font-size="18" font-weight="700" fill="#470b23">${name}</text>
     </g>`;
   }).join("");
-  return stage("bowl", `
+  return stack("bowl", `
     ${shadow(400, 526, 200, 14)}
-    <ellipse cx="400" cy="340" rx="214" ry="44" fill="#a59e88"/>
+    <ellipse class="bowl-body" cx="400" cy="340" rx="214" ry="44" fill="#a59e88"/>
     ${opts.produce ? `<g class="bowl-in">${(opts.chips || FOLDS).map((_, i) => { const k = BOWL_IN[opts.produce]; const [bx, by] = BOWL_SPOTS[i]; return `<g class="in" opacity="0">${k[i % k.length](bx, by)}</g>`; }).join("")}</g>` : ""}
     <ellipse class="batter" cx="400" cy="350" rx="192" ry="32" fill="url(#k-icing)"/>
+    ${chips}
+    <g class="bowl-body">
+      <path d="M186,340 C192,450 280,520 400,520 C520,520 608,450 614,340 C600,382 500,384 400,384 C300,384 200,382 186,340 Z" fill="url(#k-bowl)"/>
+      <path d="M200,398 C260,428 540,428 600,398" fill="none" stroke="#470b23" stroke-width="7" stroke-opacity=".85"/>
+    </g>`, `
     <path class="swirl" d="M300,350 C340,326 460,330 490,350 C460,370 360,372 340,352 C360,340 430,342 440,352" fill="none" stroke="#ffd3e2" stroke-width="5" stroke-linecap="round"/>
     <g class="whisk" transform="translate(470 340)">
       <rect x="-5" y="-196" width="10" height="110" rx="5" fill="#470b23"/>
       <path d="M0,-90 C-34,-50 -30,6 0,16 C30,6 34,-50 0,-90 M0,-90 C-16,-50 -14,6 0,16 C14,6 16,-50 0,-90" fill="none" stroke="#c4c6cc" stroke-width="3.5"/>
     </g>
-    ${chips}
     <g class="bowl-result">
       <rect x="282" y="252" width="236" height="46" rx="23" fill="#f9f7eb"/>
       <text x="400" y="282" text-anchor="middle" class="k-sans" font-size="21" font-weight="700" fill="#ff0866">${opts.result || "Cycle × Training"}</text>
-    </g>
-    <path d="M186,340 C192,450 280,520 400,520 C520,520 608,450 614,340 C600,382 500,384 400,384 C300,384 200,382 186,340 Z" fill="url(#k-bowl)"/>
-    <path d="M200,398 C260,428 540,428 600,398" fill="none" stroke="#470b23" stroke-width="7" stroke-opacity=".85"/>`);
+    </g>`, opts.produce ? ` data-produce="${opts.produce}"` : "");
 };
 
 const wire = (x) => `
@@ -400,8 +416,9 @@ ${right || `    ${wire(581)}
   <g class="flip-hand" transform="translate(400 1000)">${hand(root, "open", 210, 420, 0.5)}</g>`);
 };
 
-export const ovenArt = (root, labels, shots = [], opts = {}) => stage("oven", `
+export const ovenArt = (root, labels, shots = [], opts = {}) => stack("oven", `
   ${shadow(470, 528, 250, 12)}
+  <g class="oven-body">
   <rect x="240" y="120" width="460" height="400" rx="10" fill="url(#k-steel-side)"/>
   <rect x="240" y="120" width="460" height="66" rx="10" fill="#2c0714"/>
   <g class="oven-stages k-sans" font-size="20" font-weight="700" text-anchor="middle">
@@ -416,6 +433,7 @@ export const ovenArt = (root, labels, shots = [], opts = {}) => stage("oven", `
   <rect class="oven-heat" x="262" y="198" width="416" height="300" rx="6" fill="url(#k-heat)" opacity="0"/>
   <rect class="oven-lamp" x="262" y="198" width="416" height="300" rx="6" fill="#fff0c4" opacity="0"/>
   <path d="M272,400 H668 M272,300 H668" stroke="#55121f" stroke-width="3"/>
+  </g>
   <g class="tray" transform="translate(60 214)">
     <rect x="-34" y="292" width="218" height="14" rx="4" fill="url(#k-steel)"/>
     ${shadow(75, 292, 92, 7)}
@@ -426,7 +444,7 @@ export const ovenArt = (root, labels, shots = [], opts = {}) => stage("oven", `
     <rect class="door-glass" x="290" y="246" width="360" height="222" rx="8" fill="#1a060c" fill-opacity=".22" stroke="#120308" stroke-width="3"/>
     <path d="M308,262 L402,262 L330,452 L308,452 Z" fill="#fff" opacity=".07"/>
     <rect x="290" y="208" width="360" height="18" rx="9" fill="url(#k-steel-side)" stroke="#6f7178"/>
-  </g>`);
+  </g>`, "", opts.produce ? ` data-produce="${opts.produce}"` : "");
 
 // `opts.award: null` leaves the award rosette off the plate.
 // PeriodT Coach's dish: Swedish meatballs in gravy on a mound of mash, with
@@ -481,22 +499,22 @@ const meatballs = (root) => `<defs>
       <image href="${root}kitchen/fork.png" x="-28" y="-150" width="56" height="260" preserveAspectRatio="xMidYMid meet" style="filter: drop-shadow(4px 8px 6px rgba(44, 7, 20, 0.35))"/>
     </g>`;
 
-export const plateArt = (root, labels, shots = [], opts = {}) => stage("plate", `
+export const plateArt = (root, labels, shots = [], opts = {}) => stack("plate", `
   <g class="plate-group">
     ${shadow(400, 524, 240, 16)}
     <image href="${root}menu/plate-platter.webp" x="120" y="50" width="560" height="470" preserveAspectRatio="xMidYMid meet"/>
     <g class="plate-phone" transform="translate(325 128)">${phone("plate-screen", shots[0]?.src)}</g>
-    ${opts.dish === "meatballs" ? meatballs(root) : `    <g class="cake cake--left" transform="translate(400 285) translate(-260 150) scale(.5) translate(-400 -285)">
+    ${opts.dish === "meatballs" ? meatballs(root) : `    <g class="cake cake--left produce" transform="translate(400 285) translate(-260 150) scale(.5) translate(-400 -285)">
       <path d="M400,90 A195,195 0 0 0 400,480 Z" fill="url(#k-icing)"/>
       <path class="seam" d="M396,90 V480" stroke="#fff3f7" stroke-width="7"/>
       <g fill="#fff"><circle cx="300" cy="200" r="5"/><circle cx="340" cy="320" r="5"/><circle cx="270" cy="350" r="5"/><circle cx="350" cy="170" r="5"/><circle cx="310" cy="420" r="5"/></g>
     </g>
-    <g class="cake cake--right" transform="translate(400 285) translate(260 150) scale(.5) translate(-400 -285)">
+    <g class="cake cake--right produce" transform="translate(400 285) translate(260 150) scale(.5) translate(-400 -285)">
       <path d="M400,90 A195,195 0 0 1 400,480 Z" fill="url(#k-icing)"/>
       <path class="seam" d="M404,90 V480" stroke="#fff3f7" stroke-width="7"/>
       <g fill="#fff"><circle cx="470" cy="210" r="5"/><circle cx="520" cy="300" r="5"/><circle cx="450" cy="380" r="5"/><circle cx="500" cy="170" r="5"/><circle cx="490" cy="430" r="5"/></g>
     </g>`}
-  </g>
+  </g>`, `
   <g class="slicer" transform="translate(400 520)">${hand(root, "knife", 70, 587, 0.6)}</g>
   ${opts.award === null ? "" : `  <g class="award" transform="translate(640 150)">
     <circle r="82" fill="#470b23"/><circle r="72" fill="none" stroke="#f9f7eb" stroke-dasharray="2 5"/>
@@ -504,4 +522,4 @@ export const plateArt = (root, labels, shots = [], opts = {}) => stage("plate", 
     <text y="2" text-anchor="middle" class="k-sans" font-size="14" font-weight="700" fill="#f9f7eb">INTERACTION</text>
     <text y="20" text-anchor="middle" class="k-sans" font-size="14" font-weight="700" fill="#f9f7eb">DESIGN</text>
     <text y="42" text-anchor="middle" class="k-sans" font-size="12" fill="#f9f7eb">TechFest</text>
-  </g>`}`);
+  </g>`}`, opts.produce ? ` data-produce="${opts.produce}"` : "");

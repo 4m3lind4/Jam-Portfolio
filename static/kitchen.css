@@ -326,7 +326,7 @@
 
 /* ---------- The opening: lamp, pull cord and the 3D recipe book ---------- */
 
-.art--book { position: relative; }
+.art--book, .art--stack { position: relative; }
 /* A box with the drawing's own proportions, so HTML and SVG line up. */
 .art-box {
   position: relative;
@@ -334,8 +334,9 @@
   aspect-ratio: 800 / 620;
   container-type: inline-size;
 }
-.kitchen-on .art--book { container-type: size; }
-.kitchen-on .art--book .art-box {
+.kitchen-on .art--book, .kitchen-on .art--stack { container-type: size; }
+.kitchen-on .art--book .art-box,
+.kitchen-on .art--stack .art-box {
   position: absolute;
   bottom: 0;
   left: 50%;
@@ -615,3 +616,23 @@
 .peek-close { position: absolute; top: 0.3rem; right: 0.5rem; border: 0; background: none; font-size: 1.8rem; line-height: 1; color: #470b23; }
 .peek-nav { display: flex; justify-content: center; gap: 1rem; margin-top: 0.3rem; }
 .peek-nav button { border: 2px solid #470b23; border-radius: 50%; width: 2.2rem; height: 2.2rem; background: #fff; font-size: 1.3rem; color: #470b23; }
+
+/* ---------- 3D ingredients (static/kitchen3d.js) ----------
+   The board and bowl are drawn in two layers with a WebGL canvas between
+   them, so the knife, cloth and whisk pass in front of the 3D food. The
+   canvas reaches above and beside the drawing, where things fall in from. */
+.art--board-top, .art--bowl-top { pointer-events: none; }
+.k3d {
+  position: absolute;
+  left: -10%;
+  top: -100%;
+  width: 120%;
+  height: 200%;
+  pointer-events: none;
+}
+/* Once the 3D food is in, the drawn food stays only as an invisible hit area
+   (opacity, not visibility, so hovering a slice still works). */
+.k3d-on .produce, .k3d-on .bowl-body, .k3d-on .batter, .k3d-on .bowl-in,
+.k3d-on .oven-body, .k3d-on .tray, .k3d-on .door { opacity: 0 !important; }
+.kitchen-credits { max-width: 60rem; margin: 2rem auto 0; padding: 0 var(--gutter, 1.5rem); font-size: 0.75rem; color: rgba(249, 247, 235, 0.6); }
+.kitchen-credits a { color: inherit; }

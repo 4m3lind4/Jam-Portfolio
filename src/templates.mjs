@@ -331,6 +331,7 @@ ${demo ? `<dialog class="app-box" aria-label="${esc(p.title)} app" data-src="${r
       </div>
     </aside>
   </div>
+  ${story.credits ? `<p class="kitchen-credits">${story.credits}</p>` : ""}
   ${caseNav(prev, next)}
 </section>
 </article>`;
@@ -343,7 +344,7 @@ ${demo ? `<dialog class="app-box" aria-label="${esc(p.title)} app" data-src="${r
     description: p.summary || config.intro,
     body,
     head: MENU_FONTS + KITCHEN_HEAD,
-    scripts: `<script src="../../talk.js"></script>\n<script src="../../vendor/gsap.min.js"></script>\n<script src="../../vendor/ScrollTrigger.min.js"></script>\n<script src="../../kitchen.js"></script>\n<script src="../../stepnav.js"></script>${demo ? "\n<script src=\"../../appbox.js\"></script>" : ""}`,
+    scripts: `<script src="../../talk.js"></script>\n<script src="../../vendor/gsap.min.js"></script>\n<script src="../../vendor/ScrollTrigger.min.js"></script>\n<script src="../../kitchen.js"></script>\n<script src="../../stepnav.js"></script>${demo ? "\n<script src=\"../../appbox.js\"></script>" : ""}${story.credits ? "\n<script type=\"module\" src=\"../../kitchen3d.js\"></script>" : ""}`,
     bodyClass: `page-case page-kitchen page-kitchen--${p.slug}`,
     footer: false,
   });
