@@ -388,7 +388,7 @@ export async function buildAbout(config, { rows, projects = [] }, asset, root = 
   <p class="room-hint room-hint--ringing">Jam is calling<span>Pick up the phone, then answer with the green button</span></p>
   <p class="room-hint room-hint--parked">Jam’s parked outside<span>Click the car for a lift to the restaurant, or the pamphlet for a quick order</span></p>
   <div class="room-dark" aria-hidden="true"></div>
-  <p class="room-credit">Hands based on <a href="https://sketchfab.com/3d-models/female-hand-3e9b8ad1942048e3a267d92fb1124d46" target="_blank" rel="noopener">“Female hand”</a> by <a href="https://sketchfab.com/deep3dstudio" target="_blank" rel="noopener">deep3dstudio</a>, <a href="http://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a></p>
+  <!-- The 3D hands are based on "Female hand" by deep3dstudio on Sketchfab (CC BY-NC 4.0): https://sketchfab.com/3d-models/female-hand-3e9b8ad1942048e3a267d92fb1124d46 -->
   <div class="laptop-tip" role="dialog" aria-labelledby="sound-tip-title" hidden>
     <div class="laptop-tip-card">
       <div class="tip-part tip-part--laptop" hidden>
