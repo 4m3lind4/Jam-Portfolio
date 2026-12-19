@@ -638,7 +638,7 @@
     // (Each filter has the same two parts so GSAP can blend between them.)
     var low = "drop-shadow(0px 2px 2px rgba(44, 7, 20, 0.35)) drop-shadow(0px 0px 0px rgba(255, 8, 102, 0))";
     var high = "drop-shadow(0px 26px 18px rgba(44, 7, 20, 0.4)) drop-shadow(0px 0px 0px rgba(255, 8, 102, 0))";
-    var glow = "drop-shadow(0px 26px 18px rgba(44, 7, 20, 0.4)) drop-shadow(0px 0px 26px rgba(255, 8, 102, 0.6))";
+    var glow = "drop-shadow(0px 26px 18px rgba(44, 7, 20, 0.4)) drop-shadow(0px 0px 30px rgba(255, 8, 102, 0.85))";
     gsap.set(screen, { x: 325, y: 150, scale: 0.6, autoAlpha: 1, filter: low, transformOrigin: "50% 50%" });
     gsap.set($(".award"), { scale: 0, autoAlpha: 0, rotation: -40, transformOrigin: "50% 50%" });
 
