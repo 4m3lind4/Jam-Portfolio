@@ -29,10 +29,20 @@ start();
 
 async function start() {
   if (!html.classList.contains("kitchen-on") || !window.gsap) return;
+  if (!webgl()) return;
+  // The pendant lamp over the recipe book, on every kitchen page.
+  const intro = document.querySelector("#intro .art--book");
+  if (intro) {
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL("lamp.glb", MODELS).href)
+      .then((gltf) => lampScene(intro, meshes(gltf)[0]))
+      .catch((e) => {
+        console.warn("Kitchen 3D lamp skipped:", e);
+        intro.classList.remove("k3d-on", "k3d-lamp");
+      });
+  }
   const pick = (id) => document.querySelector(`#${id} .art--stack[data-produce="cake"]`);
   const board = pick("challenge"), bowl = pick("research"), oven = pick("development"), plate = pick("plated");
   if (!board && !bowl && !oven && !plate) return;
-  if (!webgl()) return;
   let kit;
   try {
     kit = await loadKit();
@@ -63,9 +73,9 @@ function webgl() {
 
 async function loadKit() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [berry, milk, bowl, eggBox, oven, pan, cake] = await Promise.all(
-    ["strawberry.glb", "milk.glb", "bowl.glb", "eggbox.glb", "oven.glb", "pan.glb", "cake.glb"].map((f) => loader.loadAsync(new URL(f, MODELS).href).then(meshes))
-  ).then((all) => all.map((list, i) => (i < 5 ? list[0] : list)));
+  const [berry, milk, bowl, eggBox, oven, pan, cake, flour, cup, whisk] = await Promise.all(
+    ["strawberry", "milk", "bowl", "eggbox", "oven", "pan", "cake", "flour", "cup", "whisk"].map((f) => loader.loadAsync(new URL(f + ".glb", MODELS).href).then(meshes))
+  ).then((all) => all.map((list, i) => (i < 5 || i === 7 ? list[0] : list)));
 
   // The strawberry: tip down, leaves up, 1 tall, centred on its middle.
   fit(berry.geometry, { height: 1, align: "center" });
@@ -109,13 +119,85 @@ async function loadKit() {
   fit(cakeBody.geometry, { width: 1, align: "base" });
   const cakeMat = new THREE.MeshStandardMaterial({ map: cakeBody.material.map, roughness: 0.62 });
 
+  // The oven door is solid: the model's texture leaves its glass see-through,
+  // which shows the racks through the door once it's open.
+  const doorMat = oven.material.clone();
+  doorMat.transparent = false;
+  doorMat.depthWrite = true;
+  const doorGlassMat = solidGlass(oven.material);
+
+  // The bag of flour: standing on its base, 1 tall.
+  fit(flour.geometry, { height: 1, align: "base" });
+  flour.material.roughness = 0.9;
+
+  // The measuring cup: glass, a steel handle and a white grip, 1 tall.
+  fitAll(cup.map((m) => m.geometry), { height: 1, align: "base" });
+  const glass = cup.find((m) => m.material.transparent) || cup[0];
+  const cupParts = cup.map((m) => ({
+    geometry: m.geometry,
+    material: m === glass
+      ? new THREE.MeshPhysicalMaterial({ color: 0xf4f8fb, roughness: 0.06, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 })
+      : m.material,
+    glass: m === glass,
+  }));
+
+  // The whisk: the scan lies on a slant, so stand it on its long axis with the
+  // balloon down and the tip of the balloon at y = 0, 1 long.
+  const whiskGeos = whisk.map((m) => m.geometry);
+  upright(whiskGeos);
+  fitAll(whiskGeos, { height: 1, align: "base" });
+  const whiskMat = new THREE.MeshStandardMaterial({ color: 0xe4e4e8, metalness: 1, roughness: 0.28, envMapIntensity: 1.6 });
+
   return {
     berry: berry.geometry, berryMat, berryBox: box(berry.geometry),
     milk: milk.geometry, milkMat, bowl: bowl.geometry, bowlMat, bowlBox: box(bowl.geometry),
     eggBox: eggBox.geometry, eggBoxMat: eggBox.material,
-    oven: ovenParts, ovenMat: oven.material,
+    oven: ovenParts, ovenMat: oven.material, doorMat, doorGlassMat,
     pan, cake: cakeBody.geometry, cakeMat, cakeBox: box(cakeBody.geometry),
+    flour: flour.geometry, flourMat: flour.material,
+    cup: cupParts, cupBox: box(glass.geometry),
+    whisk: whiskGeos, whiskMat,
   };
+}
+
+// Turns a set of geometries so their longest direction is up, wide end down.
+function upright(list) {
+  const pts = [];
+  for (const g of list) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i += 3) pts.push(new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)));
+  }
+  const c = pts.reduce((a, v) => a.add(v), new THREE.Vector3()).divideScalar(pts.length);
+  // The main axis: power iteration on the covariance.
+  const m = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  for (const v of pts) {
+    const d = [v.x - c.x, v.y - c.y, v.z - c.z];
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) m[r * 3 + k] += d[r] * d[k];
+  }
+  let axis = new THREE.Vector3(0.3, 1, 0.2).normalize();
+  for (let n = 0; n < 40; n++) {
+    axis = new THREE.Vector3(
+      m[0] * axis.x + m[1] * axis.y + m[2] * axis.z,
+      m[3] * axis.x + m[4] * axis.y + m[5] * axis.z,
+      m[6] * axis.x + m[7] * axis.y + m[8] * axis.z,
+    ).normalize();
+  }
+  // Whichever end is wider (the balloon) goes down.
+  const along = pts.map((v) => v.clone().sub(c).dot(axis));
+  const lo = Math.min(...along), hi = Math.max(...along);
+  const spread = (sel) => {
+    let s = 0, n = 0;
+    pts.forEach((v, i) => {
+      if (!sel(along[i])) return;
+      s += v.clone().sub(c).sub(axis.clone().multiplyScalar(along[i])).length();
+      n++;
+    });
+    return n ? s / n : 0;
+  };
+  const span = hi - lo;
+  if (spread((a) => a > hi - span * 0.3) > spread((a) => a < lo + span * 0.3)) axis.negate();
+  const q = new THREE.Quaternion().setFromUnitVectors(axis, new THREE.Vector3(0, 1, 0));
+  for (const g of list) g.applyQuaternion(q);
 }
 
 // Every mesh in a glTF, with its node transforms baked in.
@@ -137,24 +219,106 @@ function vol(g) {
 }
 
 // The door: triangles whose corners are all on the front face and below the
-// control strip. It comes back hinged at its bottom front edge.
+// control strip, handle included (it runs from y 0.47 to 0.53, and the
+// strip starts at 0.6), plus the stepped trim inside its window, back to
+// x -0.74 where the oven's racks begin. Its glass is two full-width panes
+// (x -0.944 and -0.932, y -0.75 to 0.61) whose texture is see-through in the
+// middle; they come back on their own so they can get their own material.
+// All of it is hinged at the door's bottom front edge.
 function splitDoor(g) {
   const p = g.attributes.position, idx = g.index.array;
-  const isDoor = (i) => p.getX(i) < -0.86 && p.getY(i) < 0.52;
-  const body = [], door = [];
+  const isDoor = (i) => {
+    const x = p.getX(i), y = p.getY(i);
+    return (x < -0.86 && y < 0.56) || (x < -0.738 && Math.abs(p.getZ(i)) < 0.77 && y > -0.89 && y < 0.48);
+  };
+  const isPane = (i) => {
+    const x = p.getX(i), y = p.getY(i);
+    return x > -0.95 && x < -0.925 && Math.abs(p.getZ(i)) > 0.98 && (y < -0.74 || y > 0.6);
+  };
+  const body = [], door = [], glass = [];
   for (let t = 0; t < idx.length; t += 3) {
     const a = idx[t], b = idx[t + 1], c = idx[t + 2];
-    (isDoor(a) && isDoor(b) && isDoor(c) ? door : body).push(a, b, c);
+    (isPane(a) && isPane(b) && isPane(c) ? glass : isDoor(a) && isDoor(b) && isDoor(c) ? door : body).push(a, b, c);
   }
-  const part = (list) => {
+  const hinge = new THREE.Vector3(-1, -0.99, 0);
+  const part = (list, hinged, edit) => {
     const out = g.clone();
     out.setIndex(list);
+    if (edit) edit(out);
+    if (hinged) out.translate(-hinge.x, -hinge.y, -hinge.z);
     return out;
   };
-  const doorGeo = part(door);
-  const hinge = new THREE.Vector3(-1, -0.99, 0);
-  doorGeo.translate(-hinge.x, -hinge.y, -hinge.z);
-  return { body: part(body), door: doorGeo, hinge };
+  return { body: part(body, false, dropShelf), door: part(door, true), glass: part(glass, true, trimPanes), hinge };
+}
+
+// The panes reach up past the handle to the control strip; stop them at the
+// handle's underside (y 0.47), keeping their texture where it was.
+function trimPanes(g) {
+  const TOP = 0.47;
+  const p = g.attributes.position, uv = g.attributes.uv;
+  const used = new Set(g.index.array);
+  for (const i of used) {
+    if (p.getY(i) < 0.6) continue;
+    // The pane's corner below this one: same x and z, at the bottom.
+    let j = -1;
+    for (const k of used) if (p.getY(k) < -0.7 && Math.abs(p.getZ(k) - p.getZ(i)) < 1e-3 && Math.abs(p.getX(k) - p.getX(i)) < 1e-3) j = k;
+    if (j < 0) continue;
+    const f = (TOP - p.getY(j)) / (p.getY(i) - p.getY(j));
+    uv.setXY(i, uv.getX(j) + (uv.getX(i) - uv.getX(j)) * f, uv.getY(j) + (uv.getY(i) - uv.getY(j)) * f);
+    p.setY(i, TOP);
+  }
+}
+
+// The wire shelf above the tray (y -0.49 to -0.45) crosses in front of the
+// pan, so it goes; the runners on the oven's walls (they reach x -0.74) stay.
+function dropShelf(g) {
+  const p = g.attributes.position, idx = g.index.array;
+  const parent = new Int32Array(p.count).map((_, i) => i);
+  const find = (i) => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+    return i;
+  };
+  const join = (a, b) => (parent[find(a)] = find(b));
+  const seen = new Map();
+  for (let i = 0; i < p.count; i++) {
+    const k = `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`;
+    if (seen.has(k)) join(i, seen.get(k));
+    else seen.set(k, i);
+  }
+  for (let t = 0; t < idx.length; t += 3) join(idx[t], idx[t + 1]), join(idx[t], idx[t + 2]);
+  const boxes = new Map();
+  for (let i = 0; i < p.count; i++) {
+    const r = find(i);
+    const b = boxes.get(r) || boxes.set(r, [9, 9, -9]).get(r);
+    b[0] = Math.min(b[0], p.getX(i));
+    b[1] = Math.min(b[1], p.getY(i));
+    b[2] = Math.max(b[2], p.getY(i));
+  }
+  const shelf = (i) => {
+    const [minX, minY, maxY] = boxes.get(find(i));
+    return minX > -0.7 && minY > -0.5 && maxY < -0.44;
+  };
+  const keep = [];
+  for (let t = 0; t < idx.length; t += 3) if (!shelf(idx[t])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+  g.setIndex(keep);
+}
+
+// The oven's glass, with a floor under the texture's alpha: `solid` 0 is the
+// model's clear glass, 1 is a solid door.
+function solidGlass(base) {
+  const m = base.clone();
+  m.transparent = true;
+  m.side = THREE.DoubleSide;
+  const solid = { value: 0 };
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.solid = solid;
+    shader.fragmentShader = "uniform float solid;\n" + shader.fragmentShader.replace(
+      "#include <alphamap_fragment>",
+      "#include <alphamap_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.16, 0.07, 0.1), solid * (1.0 - diffuseColor.a));\n  diffuseColor.a = mix(diffuseColor.a, 1.0, solid);"
+    );
+  };
+  m.userData.solid = solid;
+  return m;
 }
 
 // Quantized models store positions as small integers; bake them back to
@@ -195,13 +359,18 @@ function fit(g, { height, width, scale, align }, b = box(g)) {
 // ---------- A canvas between the two layers of a drawing ----------
 
 // The canvas spans stage x -80..880 and y -620..620 (see .k3d), and world
-// units are the drawing's own: x = stage x, y = -stage y.
-function makeStage(stack, build) {
+// units are the drawing's own: x = stage x, y = -stage y. `left` reaches
+// further left, over the counter under the recipe ticket.
+function makeStage(stack, build, { left = -80, before = null } = {}) {
   const artBox = stack.querySelector(".art-box");
   const canvas = document.createElement("canvas");
   canvas.className = "k3d";
   canvas.setAttribute("aria-hidden", "true");
-  artBox.insertBefore(canvas, artBox.lastElementChild);
+  if (left !== -80) {
+    canvas.style.left = `${left / 8}%`;
+    canvas.style.width = `${(880 - left) / 8}%`;
+  }
+  artBox.insertBefore(canvas, before || artBox.lastElementChild);
 
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, stencil: true });
   renderer.localClippingEnabled = true;
@@ -214,7 +383,7 @@ function makeStage(stack, build) {
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.55;
 
-  const camera = new THREE.OrthographicCamera(-80, 880, 620, -620, 1, 4000);
+  const camera = new THREE.OrthographicCamera(left, 880, 620, -620, 1, 4000);
   camera.position.z = 2000;
 
   // The pendant lamp is up and to the left; the burgundy room bounces up from below.
@@ -486,13 +655,13 @@ function egg(W = 44, H = 56) {
 }
 
 // A six-egg carton, true to size next to the milk, turned a little to show its side.
-function eggBox(kit) {
+function eggBox(kit, scale = REAL) {
   const root = new THREE.Group();
   const m = new THREE.Mesh(kit.eggBox, kit.eggBoxMat);
-  m.scale.setScalar(REAL);
+  m.scale.setScalar(scale);
   m.rotation.y = 0.35;
   root.add(m);
-  root.userData.h = 0.07 * REAL;
+  root.userData.h = 0.07 * scale;
   root.userData.update = () => {};
   return root;
 }
@@ -540,20 +709,58 @@ function milk(kit, H = 92) {
   return root;
 }
 
-// The carton tips over the bowl and pours a stream of milk.
-function pouringMilk(kit, H = 80, stage) {
+// A glass measuring cup of milk, H tall, on its base. Its spout is on the
+// left (-x), away from the handle. `level(f)` sets how full it is, 0..1.
+function cupOfMilk(kit, H) {
+  const root = new THREE.Group();
+  const inner = new THREE.Group();
+  inner.scale.setScalar(H);
+  root.add(inner);
+  const b = kit.cupBox;
+  const size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+  const r = Math.min(size.x, size.z) / 2 * 0.86;
+  const floor = b.min.y + 0.05, depth = size.y * 0.86;
+  const milkMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(1, 0.92, 1, 32).translate(0, 0.5, 0),
+    new THREE.MeshPhysicalMaterial({ color: 0xfffdf7, roughness: 0.3, clearcoat: 0.6 })
+  );
+  milkMesh.position.set(c.x, floor, c.z);
+  inner.add(milkMesh);
+  for (const { geometry, material, glass } of kit.cup) {
+    const m = new THREE.Mesh(geometry, material);
+    if (glass) m.renderOrder = 3;
+    inner.add(m);
+  }
+  const spout = new THREE.Object3D();
+  spout.position.set(b.min.x, b.max.y, c.z);
+  inner.add(spout);
+  function level(f) {
+    milkMesh.visible = f > 0.02;
+    milkMesh.scale.set(r, depth * Math.max(0.02, f), r);
+  }
+  level(0.62);
+  return { root, spout, level };
+}
+
+function measuringCup(kit, H = 70) {
+  const { root } = cupOfMilk(kit, H);
+  root.rotation.y = 0.5;
+  root.userData.h = H;
+  root.userData.update = () => {};
+  return root;
+}
+
+// The cup tips over the bowl and pours a stream of milk; `full()` says how
+// much is still in it (it empties as the milk lands in the bowl).
+function pouringCup(kit, H, stage, full) {
   const root = new THREE.Group();
   const pivot = new THREE.Group();
   pivot.position.y = H / 2;
   root.add(pivot);
-  const carton = new THREE.Mesh(kit.milk, kit.milkMat);
-  carton.scale.setScalar(H);
-  carton.position.y = -H / 2;
-  pivot.add(carton);
-  const spout = new THREE.Object3D();
-  spout.position.set(-0.025, 1, 0);
-  carton.add(spout);
-  const stream = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.4, 1, 12), new THREE.MeshPhysicalMaterial({ color: 0xfffef9, roughness: 0.2, clearcoat: 1 }));
+  const cup = cupOfMilk(kit, H);
+  cup.root.position.y = -H / 2;
+  pivot.add(cup.root);
+  const stream = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3, 1, 12), new THREE.MeshPhysicalMaterial({ color: 0xfffef9, roughness: 0.2, clearcoat: 1 }));
   stream.renderOrder = 1;
   stage.scene.add(stream);
   stream.visible = false;
@@ -562,14 +769,14 @@ function pouringMilk(kit, H = 80, stage) {
   root.userData.h = H;
   root.userData.update = (dt, t, cut) => {
     c = damp(c, cut, 10, dt);
-    pivot.rotation.z = 1.25 * c;
+    pivot.rotation.z = 1.45 * c;
+    cup.level(0.62 * (1 - 0.85 * full()));
   };
-  // The stream hangs from the spout in world space, after things have moved.
   stage.afterMatrix.push(() => {
     const on = root.visible && c > 0.6 && root.parent && root.parent.visible;
     stream.visible = !!on;
     if (!on) return;
-    spout.getWorldPosition(at);
+    cup.spout.getWorldPosition(at);
     // Down to the top of the batter in the bowl (stage y 350).
     const len = Math.max(0, at.y + 350) * Math.min(1, (c - 0.6) / 0.3);
     stream.position.set(at.x, at.y - len / 2, at.z);
@@ -577,6 +784,28 @@ function pouringMilk(kit, H = 80, stage) {
     stream.updateMatrixWorld();
   });
   return root;
+}
+
+// A paper bag of flour, H tall.
+function flourBag(kit, H) {
+  const root = new THREE.Group();
+  const m = new THREE.Mesh(kit.flour, kit.flourMat);
+  m.scale.setScalar(H);
+  m.rotation.y = -0.35;
+  root.add(m);
+  root.userData.h = H;
+  root.userData.update = () => {};
+  return root;
+}
+
+// The balloon whisk, L long, with the tip of its balloon at the origin.
+function whiskModel(kit, L) {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  body.scale.setScalar(L);
+  for (const g of kit.whisk) body.add(new THREE.Mesh(g, kit.whiskMat));
+  root.add(body);
+  return { root, body };
 }
 
 // Raspberries as clusters of glossy drupelets. Cut, they crumble into a heap.
@@ -640,7 +869,77 @@ function puddle(rx, color = 0xfffdf6, yolk = false) {
   return root;
 }
 
+// ---------- 1. The pendant lamp ----------
+// The 3D lamp hangs where the drawn one did: its shade's rim at stage y 100,
+// 164 across and centred on x 400, so the light cone and the pull cord
+// (kitchen.js) still come from under it. It rocks with the drawn rig when
+// the cord is pulled, and its bulb glows as the drawn bulb does.
+const SHADE = { x: 400, rim: 100, width: 164, view: -0.3 };
+
+function lampScene(stack, lamp) {
+  const g = lamp.geometry;
+  fit(g, { scale: 1, align: "base" });
+  const size = box(g).getSize(new THREE.Vector3());
+  // Keep the shade and socket; the model's thin cord and ceiling cap go, and
+  // a cord of our own runs up out of the room instead.
+  const NECK = 0.62;
+  const p = g.attributes.position, idx = g.index.array, keep = [];
+  for (let t = 0; t < idx.length; t += 3) {
+    if (p.getY(idx[t]) < NECK && p.getY(idx[t + 1]) < NECK && p.getY(idx[t + 2]) < NECK) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+  }
+  g.setIndex(keep);
+  const S = SHADE.width / Math.max(size.x, size.z);
+  const rig = stack.querySelector(".lamp-rig");
+  const bulb = stack.querySelector(".bulb");
+  const mat = lamp.material;
+
+  makeStage(stack, (stage) => {
+    const scene = stage.scene;
+    // The drawn rig turns about (400, -260); so does this one.
+    const pivot = new THREE.Group();
+    pivot.position.set(SHADE.x, 260, 0);
+    scene.add(pivot);
+    // Seen a little from below, so you look up into the shade.
+    const view = new THREE.Group();
+    view.rotation.x = SHADE.view;
+    pivot.add(view);
+    const drop = (260 + SHADE.rim) / Math.cos(SHADE.view);
+    const shade = new THREE.Mesh(g, mat);
+    shade.scale.setScalar(S);
+    shade.position.y = -drop;
+    view.add(shade);
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 1, 10), new THREE.MeshStandardMaterial({ color: 0x2c0714, roughness: 0.6 }));
+    const from = -drop + NECK * S * 0.95, to = 1400;
+    cord.scale.y = to - from;
+    cord.position.y = (to + from) / 2;
+    view.add(cord);
+    // The bulb's light on the inside of the shade and the counter below.
+    const light = new THREE.PointLight(0xfff0c8, 0, 0, 0);
+    light.position.y = -drop + 0.03 * S;
+    view.add(light);
+
+    return function frame() {
+      pivot.rotation.z = -THREE.MathUtils.degToRad(gsap.getProperty(rig, "rotation") || 0);
+      const on = opacityOf(bulb);
+      mat.emissiveIntensity = 0.15 + 2.2 * on;
+      light.intensity = 2.5 * on;
+    };
+  }, { before: stack.querySelector(".art--lamp").nextElementSibling });
+  stack.classList.add("k3d-lamp");
+}
+
 // ---------- 2. The cutting board ----------
+
+// The pantry on the counter to the left of the board, under the recipe
+// ticket: the milk, the bag of flour and the box of eggs, larger than the
+// food on the board and true to each other (stage units per metre). The milk
+// is tall enough that its top goes behind the ticket.
+const PANTRY = 1225;
+const PANTRY_SPOTS = [
+  { make: (kit) => milk(kit, 0.254 * PANTRY), x: -430, z: -90, shadow: 46, turn: -0.25 },
+  { make: (kit) => flourBag(kit, 240), x: -255, z: -50, shadow: 92, turn: 0 },
+  { make: (kit) => eggBox(kit, PANTRY), x: -78, z: 0, shadow: 98, turn: 0.1 },
+];
 
 function boardScene(stack, kit) {
   makeStage(stack, (stage, pointer) => {
@@ -650,7 +949,8 @@ function boardScene(stack, kit) {
     const BASE = 478;
     const items = slices.map((slice, i) => {
       const kind = i % 5;
-      const thing = kind === 0 ? eggBox(kit) : kind === 1 ? milk(kit, 0.254 * REAL) : kind === 3 ? raspberries(1.2, 30) : strawberry(kit, 72, stage);
+      // An egg from the box, and a cup of the milk, wait on the board.
+      const thing = kind === 0 ? egg(44, 56) : kind === 1 ? measuringCup(kit, 70) : kind === 3 ? raspberries(1.2, 30) : strawberry(kit, 72, stage);
       const tilt = new THREE.Group();
       tilt.rotation.x = TILT;
       const spin = new THREE.Group();
@@ -658,13 +958,45 @@ function boardScene(stack, kit) {
       tilt.add(spin);
       const holder = new THREE.Group();
       holder.add(tilt);
-      const shadow = blob(kind === 1 ? 30 : kind === 0 ? 52 : 34, 7);
+      const shadow = blob(kind === 0 ? 24 : 34, 7);
       holder.add(shadow);
       shadow.position.y = 2;
       scene.add(holder);
       return { slice, whole: slice.querySelector(".whole"), cx: 130 + i * 110 + 40, holder, spin, thing, phase: i * 1.7 };
     });
+
+    // The pantry sits flat on the counter (stage y 528), barely leaning.
+    const pantry = PANTRY_SPOTS.map((p, i) => {
+      const thing = p.make(kit);
+      const tilt = new THREE.Group();
+      tilt.rotation.x = 0.08;
+      const spin = new THREE.Group();
+      spin.rotation.y = p.turn;
+      spin.add(thing);
+      tilt.add(spin);
+      const holder = new THREE.Group();
+      holder.position.set(p.x, -528, p.z);
+      holder.add(tilt);
+      const shadow = blob(p.shadow, 9);
+      shadow.position.y = 2;
+      holder.add(shadow);
+      scene.add(holder);
+      return { spin, holder, x: p.x, turn: p.turn, phase: i * 2.3 };
+    });
+    // On a wide screen the drawing is bigger, so the milk would stand off the
+    // left edge: keep it on screen, tucked behind the flour if need be.
+    const artBox = stack.querySelector(".art-box");
+    const keepOnScreen = () => {
+      const r = artBox.getBoundingClientRect();
+      if (!r.width) return;
+      const screenLeft = -r.left / (r.width / 800);
+      pantry[0].holder.position.x = Math.max(pantry[0].x, screenLeft + 45);
+    };
+    addEventListener("resize", keepOnScreen);
+    keepOnScreen();
+
     return function frame(dt, t) {
+      for (const p of pantry) p.spin.rotation.y = p.turn + pointer.sx * 0.12 + Math.sin(t * 0.4 + p.phase) * 0.03;
       for (const it of items) {
         const at = placed(it.slice, it.cx, BASE);
         it.holder.position.set(at.x, -at.y, 0);
@@ -675,7 +1007,7 @@ function boardScene(stack, kit) {
         it.thing.userData.update(dt, t, hidden(it.whole) ? 1 : 0);
       }
     };
-  });
+  }, { left: -600 });
 }
 
 // ---------- 3. The mixing bowl ----------
@@ -719,7 +1051,8 @@ function bowlScene(stack, kit) {
     const inside = [...stack.querySelectorAll(".bowl-in .in")];
     const falling = chips.map((chip, i) => {
       const kind = i % 5;
-      const thing = kind === 0 ? crackingEgg(48, 62) : kind === 1 ? pouringMilk(kit, 0.254 * REAL, stage) : kind === 3 ? raspberries(1.05) : strawberry(kit, 56, stage);
+      // The milk comes in a small measuring cup, emptying as the bowl fills.
+      const thing = kind === 0 ? crackingEgg(48, 62) : kind === 1 ? pouringCup(kit, 64, stage, () => opacityOf(inside[1])) : kind === 3 ? raspberries(1.05) : strawberry(kit, 56, stage);
       const tilt = new THREE.Group();
       tilt.rotation.x = TILT;
       tilt.add(thing);
@@ -734,9 +1067,32 @@ function bowlScene(stack, kit) {
     });
     const crack = edge(), pour = edge();
 
+    // The whisk follows the drawn one (now only a stand-in, see .k3d-on). Its
+    // balloon tip is at the drawn whisk's (0, 16); it turns as it beats.
+    const whiskEl = stack.querySelector(".whisk");
+    const wk = whiskModel(kit, 260);
+    const whiskTilt = new THREE.Group();
+    whiskTilt.rotation.x = 0.18;
+    whiskTilt.add(wk.root);
+    const whiskHolder = new THREE.Group();
+    whiskHolder.add(whiskTilt);
+    scene.add(whiskHolder);
+    stack.classList.add("k3d-whisk");
+    let whiskSpin = 0;
+
     const batterEl = stack.querySelector(".batter");
     const swirlEl = stack.querySelector(".swirl");
     return function frame(dt, t) {
+      if (whiskEl) {
+        whiskHolder.visible = !hidden(whiskEl);
+        if (whiskHolder.visible) {
+          const at = placed(whiskEl, 0, 16);
+          whiskHolder.position.set(at.x, -at.y, 40);
+          whiskHolder.rotation.z = -at.rot;
+          whiskSpin += dt * (0.4 + 7 * opacityOf(swirlEl));
+          wk.body.rotation.y = whiskSpin;
+        }
+      }
       for (const f of falling) {
         const show = !hidden(f.chip);
         f.spin.visible = show;
@@ -746,7 +1102,8 @@ function bowlScene(stack, kit) {
         f.spin.rotation.z = -at.rot;
         f.spin.rotation.y = Math.sin(t * 0.8 + f.phase) * 0.2 + pointer.sx * 0.3;
         f.spin.scale.setScalar(at.s);
-        const cut = !!f.whole && hidden(f.whole);
+        // The berries were cut and crushed on the board, and come in that way.
+        const cut = f.kind >= 2 || (!!f.whole && hidden(f.whole));
         f.thing.userData.update(dt, t, cut ? 1 : 0);
         if (f.kind === 0 && crack(cut)) sound("crack");
         if (f.kind === 1) {
@@ -811,6 +1168,9 @@ const OVEN = { x: 470, y: 322, size: 200, yaw: -0.2, pitch: 0.1 };
 // Where things are on the oven's front, in its own units (front is x = -1).
 const DISPLAY = { y: 0.775, z: 0, w: 0.4, h: 0.2 };
 const KNOBS = [-0.29, 0.29];
+// The top of the oven's tray, in its own units, and the pan's lean on the counter.
+const TRAY_Y = -0.625;
+const PAN_TILT = 0.32;
 
 function ovenScene(stack, kit) {
   const doorEl = stack.querySelector(".door");
@@ -837,7 +1197,12 @@ function ovenScene(stack, kit) {
     oven.add(new THREE.Mesh(kit.oven.body, kit.ovenMat));
     const door = new THREE.Group();
     door.position.copy(kit.oven.hinge);
-    door.add(new THREE.Mesh(kit.oven.door, kit.ovenMat));
+    door.add(new THREE.Mesh(kit.oven.door, kit.doorMat));
+    // Its glass, drawn after the oven behind it. Shut, you can see the bake
+    // through its clear glass; open, it's a solid door.
+    const glass = new THREE.Mesh(kit.oven.glass, kit.doorGlassMat);
+    glass.renderOrder = 1;
+    door.add(glass);
     oven.add(door);
 
     // The display, over the model's own clock.
@@ -886,7 +1251,9 @@ function ovenScene(stack, kit) {
     return function frame(dt, t) {
       // The door: the drawn one flips from scaleY 1 (shut) to -0.2 (open).
       const sy = gsap.getProperty(doorEl, "scaleY");
-      door.rotation.z = THREE.MathUtils.clamp((1 - sy) / 1.2, 0, 1) * 1.45;
+      const open = THREE.MathUtils.clamp((1 - sy) / 1.2, 0, 1);
+      door.rotation.z = open * 1.45;
+      kit.doorGlassMat.userData.solid.value = THREE.MathUtils.smoothstep(open, 0, 0.3);
 
       // Which stage the display shows.
       const ops = stages.map(opacityOf);
@@ -903,10 +1270,14 @@ function ovenScene(stack, kit) {
 
       // The tray: from the counter on the left (x 60) into the oven (x 410).
       const p = THREE.MathUtils.clamp((gsap.getProperty(trayEl, "x") - 60) / 350, 0, 1);
-      oven.localToWorld(end.copy(inside).setY(-0.62));
+      // In the oven the pan sits on the tray (its top is at y -0.63), leaning
+      // back only as far as the oven does, so it rests on it rather than in it.
+      oven.localToWorld(end.copy(inside).setY(TRAY_Y));
+      const into = Math.max(0, (p - 0.6) / 0.4);
       if (p < 0.6) pan.group.position.lerpVectors(start, front, p / 0.6);
-      else pan.group.position.lerpVectors(front, end, (p - 0.6) / 0.4);
-      pan.group.scale.setScalar(1 - 0.15 * Math.max(0, (p - 0.6) / 0.4));
+      else pan.group.position.lerpVectors(front, end, into);
+      pan.group.scale.setScalar(1 - 0.15 * into);
+      pan.tilt.rotation.x = THREE.MathUtils.lerp(PAN_TILT, OVEN.pitch, THREE.MathUtils.smoothstep(into, 0, 1));
 
       // Low-fi gives way to mid-fi, then mid-fi melts into the cake.
       const lo = opacityOf(loEl), mid = opacityOf(midEl);
@@ -933,7 +1304,7 @@ function cakePan(kit, loHref, midHref) {
   const D = 200, WALL = 0.3;
   const group = new THREE.Group();
   const tilt = new THREE.Group();
-  tilt.rotation.x = 0.32;
+  tilt.rotation.x = PAN_TILT;
   group.add(tilt);
   const tin = new THREE.Group();
   tin.scale.set(D, D, D);
@@ -1015,7 +1386,7 @@ function cakePan(kit, loHref, midHref) {
     batter.visible = rise < 0.9;
     batter.rotation.z += dt * 0.25;
   }
-  return { group, update };
+  return { group, tilt, update };
 }
 
 function displayTexture() {

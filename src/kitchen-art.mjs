@@ -236,40 +236,36 @@ const raspberries = (cx, cy) => `<g>${[[-16, 6], [16, 8], [0, -10]].map(([dx, dy
 }).join("")}</g>`;
 const brokenRaspberries = (cx, cy) => `<g>${[[-24, 10], [-8, 14], [8, 12], [24, 8], [-14, 0], [12, -2], [0, 4]].map(([a, b], i) => `<circle cx="${cx + a}" cy="${cy + b + 6}" r="${i % 2 ? 4.5 : 5.5}" fill="url(#k-rasp)"/>`).join("")}<ellipse cx="${cx}" cy="${cy + 20}" rx="30" ry="5" fill="#c2185b" opacity=".35"/></g>`;
 const egg = (cx, cy) => `<g><ellipse cx="${cx}" cy="${cy}" rx="22" ry="28" fill="url(#k-egg)"/><ellipse cx="${cx - 7}" cy="${cy - 11}" rx="6" ry="9" fill="#fff" opacity=".6"/></g>`;
-// A six-egg carton, seen from the front: the lid's dome over a row of cups.
-const eggBox = (cx, cy) => `<g>
-  <path d="M${cx - 44},${cy + 30} L${cx - 40},${cy + 6} H${cx + 40} L${cx + 44},${cy + 30} Z" fill="#cfc6b4"/>
-  ${[-30, -10, 10, 30].map((dx) => `<path d="M${cx + dx - 9},${cy + 8} Q${cx + dx},${cy + 34} ${cx + dx + 9},${cy + 8}" fill="#bdb3a0"/>`).join("")}
-  <path d="M${cx - 42},${cy + 8} C${cx - 42},${cy - 10} ${cx - 30},${cy - 16} ${cx},${cy - 16} C${cx + 30},${cy - 16} ${cx + 42},${cy - 10} ${cx + 42},${cy + 8} Z" fill="#e6dfcf"/>
-  <rect x="${cx - 18}" y="${cy - 10}" width="36" height="12" rx="3" fill="#7fb24a"/>
-</g>`;
 const crackedEgg = (cx, cy) => `<g>
   <path d="M${cx - 30},${cy + 18} C${cx - 36},${cy - 4} ${cx - 8},${cy - 14} ${cx + 6},${cy - 8} C${cx + 30},${cy - 14} ${cx + 38},${cy + 10} ${cx + 22},${cy + 22} C${cx + 6},${cy + 30} ${cx - 20},${cy + 30} ${cx - 30},${cy + 18} Z" fill="#fffdf6"/>
   <circle cx="${cx + 2}" cy="${cy + 6}" r="12" fill="url(#k-yolk)"/><circle cx="${cx - 2}" cy="${cy + 2}" r="3.5" fill="#fff" opacity=".6"/>
   <path d="M${cx - 34},${cy - 4} l6,-10 l5,6 l5,-8 l5,8 v8 C${cx - 14},${cy + 6} ${cx - 30},${cy + 6} ${cx - 34},${cy - 4} Z" fill="url(#k-egg)"/>
   <path d="M${cx + 18},${cy - 22} l5,-8 l5,6 l5,-8 l4,8 v6 C${cx + 36},${cy - 10} ${cx + 22},${cy - 10} ${cx + 18},${cy - 22} Z" fill="url(#k-egg)"/>
 </g>`;
-const milk = (cx, cy) => `<g>
-  <path d="M${cx - 22},${cy - 26} L${cx + 22},${cy - 26} L${cx + 17},${cy + 28} L${cx - 17},${cy + 28} Z" fill="#e9f1f6" stroke="#b9c8d2" stroke-width="2"/>
-  <path d="M${cx - 20},${cy - 14} L${cx + 20},${cy - 14} L${cx + 17},${cy + 26} L${cx - 17},${cy + 26} Z" fill="#fffef9"/>
-  <ellipse cx="${cx}" cy="${cy - 14}" rx="20" ry="4" fill="#fff"/>
-  <path d="M${cx + 22},${cy - 12} C${cx + 36},${cy - 12} ${cx + 36},${cy + 10} ${cx + 20},${cy + 10}" fill="none" stroke="#b9c8d2" stroke-width="4"/>
-  <path d="M${cx - 14},${cy - 20} L${cx - 12},${cy + 22}" stroke="#fff" stroke-width="3" opacity=".8"/>
+// A small glass measuring cup of milk, its spout on the left and handle on the right.
+const measuringCup = (cx, cy) => `<g>
+  <path d="M${cx - 20},${cy - 24} L${cx + 18},${cy - 24} L${cx + 15},${cy + 26} L${cx - 15},${cy + 26} Z" fill="#fffef9"/>
+  <path d="M${cx - 20},${cy - 24} L${cx + 18},${cy - 24} L${cx + 17},${cy - 6} L${cx - 19},${cy - 6} Z" fill="#e9f1f6" opacity=".85"/>
+  <path d="M${cx - 26},${cy - 28} L${cx - 20},${cy - 24} L${cx - 15},${cy + 26} L${cx + 15},${cy + 26} L${cx + 18},${cy - 24} L${cx + 20},${cy - 28}" fill="none" stroke="#b9c8d2" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M${cx + 18},${cy - 16} C${cx + 32},${cy - 16} ${cx + 32},${cy + 12} ${cx + 16},${cy + 12}" fill="none" stroke="#8d8f97" stroke-width="5"/>
+  <path d="M${cx - 8},${cy - 2} h7 M${cx - 8},${cy + 8} h5 M${cx - 8},${cy + 18} h7" stroke="#b9c8d2" stroke-width="1.6"/>
 </g>`;
-const pouredMilk = (cx, cy) => `<g>
+const pouringCupArt = (cx, cy) => `<g>
   <path d="M${cx - 40},${cy + 24} C${cx - 40},${cy + 10} ${cx + 30},${cy + 8} ${cx + 38},${cy + 22} C${cx + 30},${cy + 32} ${cx - 34},${cy + 34} ${cx - 40},${cy + 24} Z" fill="#fffef9"/>
-  <g transform="rotate(-70 ${cx + 6} ${cy})"><path d="M${cx - 16},${cy - 24} L${cx + 16},${cy - 24} L${cx + 12},${cy + 16} L${cx - 12},${cy + 16} Z" fill="#e9f1f6" stroke="#b9c8d2" stroke-width="2"/></g>
-  <circle cx="${cx - 26}" cy="${cy + 12}" r="3" fill="#fffef9"/><circle cx="${cx + 30}" cy="${cy + 8}" r="2.5" fill="#fffef9"/>
+  <g transform="rotate(-70 ${cx + 6} ${cy})">${measuringCup(cx + 6, cy)}</g>
 </g>`;
-// Board ingredients, whole and cut, by dish.
+// Board ingredients, whole and cut, by dish. The cake's eggs and milk wait
+// in the pantry beside the board (static/kitchen3d.js): one egg and a cup of
+// milk are on the board.
 const BOARDS = {
   savoury: [[berries, halvedBerries], [tomato, cutTomatoHalves], [potato, cutPotatoHalves], [tomato, cutTomatoHalves], [potato, cutPotatoHalves]],
-  cake: [[eggBox, null], [milk, null], [strawberry, cutStrawberryHalves], [raspberries, brokenRaspberries], [strawberry, cutStrawberryHalves]],
+  cake: [[egg, null], [measuringCup, null], [strawberry, cutStrawberryHalves], [raspberries, brokenRaspberries], [strawberry, cutStrawberryHalves]],
 };
-// What falls into the mixing bowl, by dish.
+// What falls into the mixing bowl, by dish. The cake's berries arrive as the
+// board left them: strawberries halved, raspberries crushed.
 const BOWLS = {
   savoury: [(x, y) => berries(x, y + 4, 12), (x, y) => cutTomato(x, y, 22)],
-  cake: [[egg, crackedEgg], [milk, pouredMilk], (x, y) => strawberry(x, y, 0.75), (x, y) => raspberries(x, y), (x, y) => strawberry(x, y, 0.75)],
+  cake: [[egg, crackedEgg], [measuringCup, pouringCupArt], (x, y) => shrink(x, y, 0.8, cutStrawberryHalves(x, y)), (x, y) => brokenRaspberries(x, y - 8), (x, y) => shrink(x, y, 0.8, cutStrawberryHalves(x, y))],
 };
 // What each ingredient leaves in the bowl once it's in, before the whisk.
 const shrink = (x, y, s, art) => `<g transform="translate(${x} ${y}) scale(${s}) translate(${-x} ${-y})">${art}</g>`;
