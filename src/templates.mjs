@@ -97,6 +97,22 @@ ${
     document.querySelectorAll("video[autoplay]").forEach(function (v) { v.pause(); v.removeAttribute("autoplay"); v.controls = true; });
   }
 </script>
+<script>
+  // The header slides away as you scroll down the page and comes back as
+  // soon as you scroll up (static/styles.css, "Header on scroll").
+  (function () {
+    var root = document.documentElement, header = document.querySelector(".site-header"), last = scrollY;
+    addEventListener("scroll", function () {
+      var y = Math.max(0, scrollY), d = y - last;
+      // Small moves are ignored, except at the very top, which always counts.
+      if (Math.abs(d) < 4 && y > 0) return;
+      last = y;
+      root.classList.toggle("nav-scrolled", y > 40);
+      var keep = y < 80 || d < 0 || (header && header.contains(document.activeElement));
+      root.classList.toggle("nav-hidden", !keep);
+    }, { passive: true });
+  })();
+</script>
 ${menuPhone(config, root)}
 ${scripts}
 <script src="${root}chat-bot.js"></script>
@@ -281,7 +297,7 @@ export function kitchenPage({ config, project: p, prev, next, story }) {
       </div>
     </div>
     <button class="lights" type="button" aria-pressed="true">Kitchen lights</button>
-    <p class="scroll-cue" aria-hidden="true">Scroll to start cooking</p>
+    <p class="scroll-cue" aria-hidden="true"><span class="scroll-mouse"></span>Scroll to start cooking</p>
   </div>
 </section>
 ${scenes}
@@ -331,7 +347,7 @@ ${demo ? `<dialog class="app-box" aria-label="${esc(p.title)} app" data-src="${r
       </div>
     </aside>
   </div>
-  ${story.credits ? `<p class="kitchen-credits">${story.credits}</p>` : ""}
+  ${story.credits && !story.hideCredits ? `<p class="kitchen-credits">${story.credits}</p>` : ""}
   ${caseNav(prev, next)}
 </section>
 </article>`;

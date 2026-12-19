@@ -97,7 +97,7 @@
 .ticket-meta dt { font-size: 0.7em; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.65; }
 .ticket-meta dd { margin: 0; }
 .ticket-links { display: flex; flex-wrap: wrap; gap: 0.4em 1.1em; }
-.ticket-links a { color: var(--k-hot); font-weight: 700; }
+.ticket-links a { color: var(--jam-bright, #ff0866); font-weight: 700; }
 
 /* ---------- Scenes, pinned ---------- */
 
@@ -199,17 +199,55 @@
 .kitchen-on .lights:focus-visible { clip-path: none; }
 .kitchen-on .lights[aria-pressed="true"]::before { content: "● "; color: #ffd27a; }
 .kitchen-on .lights[aria-pressed="false"]::before { content: "○ "; }
+/* The scroll prompt: a bright pink pill with a scrolling mouse, centred under
+   the art (the chat phone has the bottom-right corner). */
 .kitchen-on .scroll-cue {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   position: absolute;
   z-index: 4;
-  right: 1.25rem;
+  right: calc(1rem + var(--art-w) / 2);
   bottom: 1rem;
+  transform: translateX(50%);
   margin: 0;
-  font-family: var(--script);
-  font-size: 1.3rem;
-  color: var(--ink);
+  padding: 0.45rem 1.1rem 0.45rem 0.8rem;
+  border-radius: 999px;
+  background: var(--jam-bright, #ff0866);
+  box-shadow: 0 4px 14px rgba(255, 8, 102, 0.45);
+  color: #fff;
+  font: 700 0.75rem/1 var(--font-display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
+.scroll-mouse {
+  position: relative;
+  flex: none;
+  width: 1.05rem;
+  height: 1.6rem;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+}
+.scroll-mouse::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0.25rem;
+  width: 0.22rem;
+  height: 0.38rem;
+  margin-left: -0.11rem;
+  border-radius: 999px;
+  background: currentColor;
+  animation: scroll-wheel 1.5s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+}
+@keyframes scroll-wheel {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  70% { transform: translateY(0.6rem); opacity: 0; }
+  100% { transform: translateY(0.6rem); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .scroll-mouse::before { animation: none; } }
 .kitchen-on .slicer, .kitchen-on .towel, .kitchen-on .flip-hand, .kitchen-on .pull { display: inline; }
 .kitchen-on .slice, .kitchen-on .dial, .kitchen-on .chip { cursor: pointer; }
 .kitchen-on .plate-phone { cursor: grab; }
@@ -270,7 +308,7 @@
 }
 .kitchen-demo h2 { font-family: var(--script); font-weight: 400; font-size: 2.3rem; margin: 0 0 1rem; color: var(--ink); }
 .kitchen-demo p { margin: 0 0 1rem; color: var(--ink); max-width: 30rem; }
-.kitchen-demo a { color: var(--maroon); font-weight: 700; }
+.kitchen-demo a { color: var(--jam-bright, #ff0866); font-weight: 700; }
 .phone {
   width: 340px;
   height: 700px;
@@ -517,13 +555,13 @@
   padding: 0;
   border: 0;
   background: none;
-  color: inherit;
+  color: var(--jam-bright, #ff0866);
   font: inherit;
   font-weight: 700;
   text-decoration: underline;
   cursor: pointer;
 }
-.app-open:hover { color: var(--jam-pink); }
+.app-open:hover { color: #c8004f; }
 .app-box {
   width: 100vw;
   max-width: none;
@@ -635,9 +673,30 @@
 .k3d-on .produce, .k3d-on .bowl-body, .k3d-on .batter, .k3d-on .bowl-in,
 .k3d-on .oven-body, .k3d-on .tray, .k3d-on .door { opacity: 0 !important; }
 .kitchen-credits { max-width: 60rem; margin: 2rem auto 0; padding: 0 var(--gutter, 1.5rem); font-size: 0.75rem; color: rgba(249, 247, 235, 0.6); }
-.kitchen-credits a { color: inherit; }
+.kitchen-credits a { color: var(--jam-bright, #ff0866); font-weight: 400; }
 /* The 3D whisk takes the drawn one's place in the bowl. */
 .k3d-whisk .whisk { opacity: 0 !important; }
-/* The 3D pendant lamp hangs in place of the drawn shade; the light cone and
-   the pull cord stay drawn. */
+/* The 3D pendant lamp hangs in place of the drawn shade, and its light is a
+   3D beam from under the shade; the pull cord stays drawn. */
 .k3d-lamp .lamp-rig { opacity: 0; }
+.k3d-lamp .lamp-cone { visibility: hidden; }
+
+/* The oven stands well back on the counter: a deeper top to the counter, so
+   its feet are on it rather than in front of it. */
+.kitchen-on .scene--development .scene-pin::after {
+  height: calc(var(--art-w) * 0.16);
+  background: linear-gradient(180deg, #f1f1f3 0, #d9dade 30%, #c3c5cb 40%, #eeeff1 41.5%, #a7a9b0 44%, #6d6f77 68%, #3c3d44 100%);
+}
+
+/* PeriodT's finished cake is served on the wooden table, with no counter. */
+.page-kitchen--periodt .scene--plated,
+.page-kitchen--periodt .scene--plated .scene-pin,
+.kitchen-on .page-kitchen--periodt .scene--plated .art--stack {
+  background:
+    radial-gradient(120% 90% at 60% 45%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.45) 75%, rgba(0, 0, 0, 0.7) 100%),
+    linear-gradient(rgba(20, 8, 4, 0.36), rgba(20, 8, 4, 0.36)),
+    url("menu/table.jpg") 0 0 / 480px auto repeat;
+}
+.page-kitchen--periodt .scene--plated .scene-pin::after { display: none; }
+/* Wide screens: the art is see-through over the table. */
+@media (min-width: 821px) { .kitchen-on .page-kitchen--periodt .scene--plated .art--stack { background: none; } }

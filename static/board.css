@@ -54,11 +54,11 @@
   padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 4px;
 }
 .pc-hit:focus { outline: none; }
-/* Hovered, a piece that opens gets a pink aura, like the things you can pick
-   up in the About room: a warm-pink line in a dark edge, and a soft glow. */
-.pc:not(.pc--still) .pc-body { transition: box-shadow 0.2s; }
+/* Hovered, a piece that opens gets a pink aura: a soft glow that fades out
+   from its edges, with no hard outline. */
+.pc:not(.pc--still) .pc-body { transition: box-shadow 0.3s; }
 .pc:not(.pc--still):hover .pc-body, .pc:has(.pc-hit:focus-visible) .pc-body {
-  box-shadow: 0 0 0 3px #330d1bb3, 0 0 0 8.5px #ffc2d6, 0 0 0 11px #330d1bb3, 0 0 28px 12px #ff4f8b80;
+  box-shadow: 0 0 14px 4px #ff4f8b8c, 0 0 38px 14px #ff4f8b59, 0 0 70px 28px #ff86b033;
 }
 
 /* Notes: paper with masking tape. */
@@ -150,7 +150,8 @@
 .board-box-copy { padding: 1.25rem 2rem 1.75rem; font-family: var(--inter); }
 .board-box-copy h3 { margin: 0 0 0.6rem; font: 700 1.5rem/1.2 var(--inter); color: #311a22; }
 .board-box-copy p { margin: 0 0 0.8rem; font-size: 1.05rem; line-height: 1.55; }
-.board-box-copy a { color: #792d3a; font-weight: 700; }
+.board-box-copy a { color: var(--jam-bright, #ff0866); font-weight: 700; }
+.board-box-copy a:hover { color: #c8004f; }
 .board-close {
   position: absolute; top: 0.6rem; right: 0.75rem; z-index: 2;
   width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%;
@@ -173,7 +174,8 @@
 .note-text p { margin: 0; }
 .note-text ol, .note-text ul { margin: 0; padding-left: 28.5px; }
 .note-gap { height: 27px; }
-.note-text strong { font-weight: 700; color: var(--jam-pink-dark, #b3124e); }
+.note-text strong { font-weight: 700; color: var(--jam-bright, #ff0866); }
+.note-text a { color: var(--jam-bright, #ff0866); font-weight: 700; }
 .board-art { position: absolute; pointer-events: none; }
 .board-art > img { display: block; width: 100%; height: 100%; }
 .pc--phone .pc-body { box-sizing: border-box; border: 5px solid #000; border-radius: 20px; overflow: hidden; }

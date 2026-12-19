@@ -871,9 +871,12 @@ function puddle(rx, color = 0xfffdf6, yolk = false) {
 
 // ---------- 1. The pendant lamp ----------
 // The 3D lamp hangs where the drawn one did: its shade's rim at stage y 100,
-// 164 across and centred on x 400, so the light cone and the pull cord
-// (kitchen.js) still come from under it. It rocks with the drawn rig when
-// the cord is pulled, and its bulb glows as the drawn bulb does.
+// 164 across and centred on x 400. It rocks with the drawn rig when the cord
+// is pulled, and its bulb glows as the drawn bulb does. Its light is a 3D
+// beam that starts at the shade's rim (a volumetric spotlight: an open cone
+// that fades with distance from the bulb and towards its edges, after
+// THREEx.VolumetricSpotLight), and the pull cord (kitchen.js) is tied to the
+// shade's front lip.
 const SHADE = { x: 400, rim: 100, width: 164, view: -0.3 };
 
 function lampScene(stack, lamp) {
@@ -913,19 +916,75 @@ function lampScene(stack, lamp) {
     cord.scale.y = to - from;
     cord.position.y = (to + from) / 2;
     view.add(cord);
-    // The bulb's light on the inside of the shade and the counter below.
+    // The bulb's light on the inside of the shade.
     const light = new THREE.PointLight(0xfff0c8, 0, 0, 0);
     light.position.y = -drop + 0.03 * S;
     view.add(light);
 
+    // The beam: from the shade's rim down to the counter (stage y 520).
+    const RIM = SHADE.width / 2 - 4;
+    const reach = (520 - SHADE.rim) / Math.cos(SHADE.view);
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(RIM, 330, reach, 72, 1, true).translate(0, -reach / 2, 0),
+      beamMaterial(reach)
+    );
+    beam.position.y = -drop;
+    beam.renderOrder = 5;
+    view.add(beam);
+
+    // The cord hangs from the front of the shade's lip, right of centre.
+    const lip = new THREE.Object3D();
+    const LX = 52;
+    lip.position.set(LX, -drop + 1, Math.sqrt(RIM * RIM - LX * LX));
+    view.add(lip);
+    const cordSvg = stack.querySelector(".art--pull");
+    const at = new THREE.Vector3();
+    stage.afterMatrix.push(() => {
+      if (!cordSvg || !cordSvg.setAnchor) return;
+      lip.getWorldPosition(at);
+      cordSvg.setAnchor(at.x, -at.y);
+    });
+
+    const cone = stack.querySelector(".lamp-cone");
     return function frame() {
       pivot.rotation.z = -THREE.MathUtils.degToRad(gsap.getProperty(rig, "rotation") || 0);
       const on = opacityOf(bulb);
       mat.emissiveIntensity = 0.15 + 2.2 * on;
       light.intensity = 2.5 * on;
+      beam.material.uniforms.strength.value = opacityOf(cone);
+      beam.visible = beam.material.uniforms.strength.value > 0.01;
     };
   }, { before: stack.querySelector(".art--lamp").nextElementSibling });
   stack.classList.add("k3d-lamp");
+}
+
+// The light in the air under the lamp: brightest at the bulb, fading as it
+// falls, and soft at the edges, where you look through less of it. Drawn on
+// both sides of the open cone, so the middle, seen through twice, glows most.
+function beamMaterial(reach) {
+  return new THREE.ShaderMaterial({
+    uniforms: { strength: { value: 1 }, reach: { value: reach }, color: { value: new THREE.Color(0xfff3cf) } },
+    vertexShader: `
+      varying float vFall; varying vec3 vNormal;
+      uniform float reach;
+      void main() {
+        vFall = clamp(-position.y / reach, 0.0, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      varying float vFall; varying vec3 vNormal;
+      uniform float strength; uniform vec3 color;
+      void main() {
+        float facing = pow(abs(normalize(vNormal).z), 1.6);
+        float fall = pow(1.0 - vFall, 1.35);
+        float a = 0.34 * facing * (0.12 + 0.88 * fall) * strength;
+        gl_FragColor = vec4(color, a);
+      }`,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
 }
 
 // ---------- 2. The cutting board ----------
@@ -1162,7 +1221,7 @@ function swirlTexture() {
 // (LOW-FI, MID-FI, FINAL), its knobs carry the drawn dials' marks, and it
 // glows while it bakes. The phone goes in standing in a shallow cheesecake
 // pan of the pink batter from the bowl, turns from low-fi to mid-fi, then
-// melts into the batter as it rises into the strawberry cake.
+// melts from the top down into the batter as it rises into the strawberry cake.
 
 const OVEN = { x: 470, y: 322, size: 200, yaw: -0.2, pitch: 0.1 };
 // Where things are on the oven's front, in its own units (front is x = -1).
@@ -1347,15 +1406,15 @@ function cakePan(kit, loHref, midHref) {
         vec2 q = abs(p) - (size * 0.5 - r);
         float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
         if (d > 0.0) discard;
-        // Melting from the bottom up, in drips.
+        // Melting from the top down, in drips that run ahead of the line.
         float drip = 0.05 * sin(vUv.x * 31.0) + 0.04 * sin(vUv.x * 13.0 + 1.7);
-        float line = melt * 1.2 - 0.08 + drip * melt;
-        if (vUv.y < line) discard;
+        float line = 1.08 - melt * 1.2 - drip * melt;
+        if (vUv.y > line) discard;
         vec3 a = texture2D(lo, cover(vUv, aspLo)).rgb;
         vec3 b = texture2D(mid, cover(vUv, aspMid)).rgb;
         vec3 col = mix(a, b, mixv);
         col = mix(col, vec3(0.012, 0.006, 0.009), smoothstep(-5.0, -3.5, d));
-        col = mix(col, vec3(1.0, 0.33, 0.55), smoothstep(line + 0.14, line, vUv.y) * step(0.001, melt));
+        col = mix(col, vec3(1.0, 0.33, 0.55), smoothstep(line - 0.14, line, vUv.y) * step(0.001, melt));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -1378,7 +1437,7 @@ function cakePan(kit, loHref, midHref) {
   function update(dt, t, mix, melt) {
     phoneMat.uniforms.mixv.value = mix;
     phoneMat.uniforms.melt.value = melt;
-    phone.position.y = standY - melt * PH * 0.35;
+    phone.position.y = standY;
     phone.visible = melt < 0.98;
     const rise = THREE.MathUtils.smoothstep(melt, 0.25, 1);
     cake.visible = rise > 0.01;
@@ -1472,9 +1531,12 @@ function plateScene(stack, kit) {
         holder.position.set(at.x, -at.y, 0);
         holder.rotation.z = -at.rot;
         holder.scale.setScalar(at.s);
-        // Once cut, each half turns its cut face a little towards you.
-        half.position.x = side * 0.01 * D * c;
-        half.rotation.y = side * 0.32 * c;
+        // Once cut, the halves open a clean gap. Only once they've slid well
+        // apart does each turn its cut face towards you, so the two never
+        // cross over each other.
+        const apart = THREE.MathUtils.smoothstep(Math.abs(at.x - 400), 60, 160);
+        half.position.x = side * 0.025 * D * c;
+        half.rotation.y = side * 0.32 * apart;
       }
     };
   });

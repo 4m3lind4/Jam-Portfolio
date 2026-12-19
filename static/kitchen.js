@@ -201,6 +201,20 @@
       toggle();
       wake();
     });
+    // The 3D lamp (kitchen3d.js) says where its shade's lip is, as it hangs
+    // and swings, and the cord stays tied to it.
+    cordSvg.setAnchor = function (x, y) {
+      var dx = x - AX, dy = y - AY;
+      if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) return;
+      AX = x; AY = y;
+      // The first time, the whole cord moves with it; after that it swings.
+      if (!cordSvg.anchored) {
+        cordSvg.anchored = true;
+        pts.forEach(function (p, i) { p.x = p.px = AX; p.y = p.py = AY + i * SEG; });
+      }
+      pts[0].x = AX; pts[0].y = AY;
+      wake();
+    };
     draw();
   })();
 
@@ -322,7 +336,7 @@
       var cut = c.querySelector(".cut");
       if (real && cut && c.hasAttribute("data-aside")) {
         // The milk: it tips over the bowl and pours for a while, stands back
-        // up, and is put down on the counter beside the bowl, label and all off.
+        // up, and is put down on the counter to the left of the bowl, label off.
         cursor += 0.7;
         tl.to(c, { x: 455 - x, y: 230 - y, rotation: 0, duration: 0.25, ease: "power2.out" }, at)
           .to(c.querySelectorAll(":scope > rect, :scope > text"), { autoAlpha: 0, duration: 0.1 }, at + 0.2)
@@ -331,7 +345,7 @@
           .to(inside[i], { opacity: 1, duration: 0.4 }, at + 0.4)
           .set(cut, { autoAlpha: 0 }, at + 0.95)
           .set(whole, { autoAlpha: 1 }, at + 0.95)
-          .to(c, { x: 700 - x, y: 533 - y, duration: 0.4, ease: "power2.inOut" }, at + 1);
+          .to(c, { x: 115 - x, y: 533 - y, duration: 0.4, ease: "power2.inOut" }, at + 1);
         return;
       }
       if (real && cut) {
@@ -618,17 +632,28 @@
     gsap.set([left, right], { x: 0, y: 0, scale: 0.78 });
     gsap.set($(".seam"), { opacity: 0 });
     gsap.set($(".slicer"), { x: 400, y: 1000 });
-    gsap.set(screen, { x: 348, y: 180, scale: 0.68 });
+    // The phone is already there, lying in the middle of the cake: the 3D
+    // cake is drawn over it, so it only shows once the halves come apart.
+    // Its shadow deepens as it rises, then a soft pink glow comes up around it.
+    // (Each filter has the same two parts so GSAP can blend between them.)
+    var low = "drop-shadow(0px 2px 2px rgba(44, 7, 20, 0.35)) drop-shadow(0px 0px 0px rgba(255, 8, 102, 0))";
+    var high = "drop-shadow(0px 26px 18px rgba(44, 7, 20, 0.4)) drop-shadow(0px 0px 0px rgba(255, 8, 102, 0))";
+    var glow = "drop-shadow(0px 26px 18px rgba(44, 7, 20, 0.4)) drop-shadow(0px 0px 26px rgba(255, 8, 102, 0.6))";
+    gsap.set(screen, { x: 325, y: 150, scale: 0.6, autoAlpha: 1, filter: low, transformOrigin: "50% 50%" });
     gsap.set($(".award"), { scale: 0, autoAlpha: 0, rotation: -40, transformOrigin: "50% 50%" });
 
+    // The knife goes straight down through the middle and out again; the
+    // halves slide apart to either side of the plate and uncover the phone,
+    // which then rises up out of the cake towards you as you keep scrolling.
     tl.to($(".slicer"), { y: 460, duration: 0.7, ease: "power2.out" }, 0.1)
-      .to($(".slicer"), { y: 500, duration: 0.2 }, 0.8)
-      .to($(".seam"), { opacity: 1, duration: 0.25 }, 0.45)
-      .to($(".slicer"), { y: 1000, duration: 0.4, ease: "power2.in" }, 1)
-      .to(left, { x: -260, y: 150, scale: 0.5, rotation: -14, duration: 0.9, ease: "power2.inOut" }, 1.25)
-      .to(right, { x: 260, y: 150, scale: 0.5, rotation: 14, duration: 0.9, ease: "power2.inOut" }, 1.3)
-      .to(screen, { x: 325, y: 128, scale: 1, duration: 0.8, ease: "back.out(1.3)" }, 1.95)
-      .to($(".award"), { scale: 1, autoAlpha: 1, rotation: 8, duration: 0.45, ease: "back.out(2)" }, 2.6)
+      .to($(".slicer"), { y: 520, duration: 0.25, ease: "power1.in" }, 0.8)
+      .to($(".seam"), { opacity: 1, duration: 0.2 }, 0.85)
+      .to($(".slicer"), { y: 1000, duration: 0.4, ease: "power2.in" }, 1.1)
+      .to(left, { x: -168, y: 18, scale: 0.5, duration: 0.8, ease: "power2.inOut" }, 1.35)
+      .to(right, { x: 168, y: 18, scale: 0.5, duration: 0.8, ease: "power2.inOut" }, 1.35)
+      .to(screen, { y: 132, scale: 0.86, filter: high, duration: 1.5, ease: "power1.inOut" }, 2.15)
+      .to(screen, { filter: glow, duration: 0.6, ease: "sine.out" }, 3.4)
+      .to($(".award"), { scale: 1, autoAlpha: 1, rotation: 8, duration: 0.45, ease: "back.out(2)" }, 3.35)
       .to({}, { duration: 0.5 });
 
     // The finished phone leans towards the pointer.

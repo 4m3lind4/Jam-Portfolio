@@ -512,7 +512,9 @@
 .dish-head { align-self: stretch; align-items: center; gap: 2.2px; margin-top: 4px; }
 .dish-icon { height: 15px; width: auto; border-radius: 2.131px; }
 .dish-title { font: 500 11.365px/normal Outfit, sans-serif; color: #560727; transition: color 0.15s; }
-.dish:is(:hover, :focus-visible) .dish-title { font-weight: 700; color: var(--logo-pink); }
+.dish:is(:hover, :focus-visible) .dish-title { font-weight: 700; color: var(--logo-pink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+/* An icon keeps its whole shape (Envent's three stripes are wider than tall). */
+.dish-icon { flex: none; object-fit: contain; }
 .dish:focus-visible { outline: 1.5px solid var(--logo-pink); outline-offset: 3px; }
 .dish-tags { align-self: stretch; flex-wrap: wrap; gap: 1.35px; margin-top: 4px; }
 .tag { padding: 2.75px 5.5px; border-radius: 14px; color: #f9f7ea; font: 200 6.25px/5.5px Outfit, sans-serif; letter-spacing: -0.125px; white-space: nowrap; }
