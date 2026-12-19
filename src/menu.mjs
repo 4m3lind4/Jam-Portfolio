@@ -43,7 +43,8 @@ export function pillPalette(config, projects) {
   return map;
 }
 
-// Every project is served on a plate, handed out in menu order.
+// Every project is served on a plate, handed out in menu order, unless
+// menu.plates in site.config.mjs picks one for it.
 const PLATES = ["hearts", "platter", "scallop", "square", "rim"];
 
 function dishMedia(p, plate, cutout) {
@@ -141,7 +142,7 @@ export function buildMenu(config, projects) {
       const withReviews = m.reviews && m.reviews.slug === p.slug;
       const need = withReviews ? 2 : 1;
       if (slots.length + need > PER_PAGE) flush();
-      slots.push(dish(config, p, pills, slots.length % 2 === 1, PLATES[served++ % PLATES.length], m.stickers?.[p.slug], p.category && zone(config, p.category), m.cutouts?.includes(p.slug)));
+      slots.push(dish(config, p, pills, slots.length % 2 === 1, [m.plates?.[p.slug], PLATES[served++ % PLATES.length]].find(Boolean), m.stickers?.[p.slug], p.category && zone(config, p.category), m.cutouts?.includes(p.slug)));
       if (withReviews) slots.push(reviewsBlock(m.reviews));
     }
     flush();

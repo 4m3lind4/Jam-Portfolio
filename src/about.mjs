@@ -389,12 +389,19 @@ export async function buildAbout(config, { rows, projects = [] }, asset, root = 
   <p class="room-hint room-hint--parked">Jam’s parked outside<span>Click the car for a lift to the restaurant, or the pamphlet for a quick order</span></p>
   <div class="room-dark" aria-hidden="true"></div>
   <p class="room-credit">Hands based on <a href="https://sketchfab.com/3d-models/female-hand-3e9b8ad1942048e3a267d92fb1124d46" target="_blank" rel="noopener">“Female hand”</a> by <a href="https://sketchfab.com/deep3dstudio" target="_blank" rel="noopener">deep3dstudio</a>, <a href="http://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a></p>
-  <div class="laptop-tip" role="dialog" aria-labelledby="laptop-tip-title" hidden>
+  <div class="laptop-tip" role="dialog" aria-labelledby="sound-tip-title" hidden>
     <div class="laptop-tip-card">
-      <p class="laptop-tip-icon" aria-hidden="true">💻</p>
-      <h2 id="laptop-tip-title">Best on a laptop</h2>
-      <p>${esc(call.name)}’s living room is a little world to explore: pick up the phone, flick through the file, read the pamphlet. It works here, but it’s tastier on a bigger screen.</p>
-      <button class="gbtn gbtn--primary" type="button">Continue anyway</button>
+      <div class="tip-part tip-part--laptop" hidden>
+        <p class="laptop-tip-icon" aria-hidden="true">💻</p>
+        <h2 id="laptop-tip-title">Best on a laptop</h2>
+        <p>${esc(call.name)}’s living room is a little world to explore: pick up the phone, flick through the file, read the pamphlet. It works here, but it’s tastier on a bigger screen.</p>
+      </div>
+      <div class="tip-part tip-part--sound">
+        <p class="laptop-tip-icon" aria-hidden="true">🔊</p>
+        <h2 id="sound-tip-title">Turn your sound up</h2>
+        <p>Sound is part of this portfolio: ${esc(call.name)} calls, talks and flicks through paper, and the kitchen clinks along. Turn your volume up for the full taste. You can mute it any time with the speaker button.</p>
+      </div>
+      <button class="gbtn gbtn--primary" type="button">Let’s go</button>
     </div>
   </div>
 </section>`;
