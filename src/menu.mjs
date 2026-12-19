@@ -20,6 +20,10 @@ export const TAG_COLOURS = {
   "UX RESEARCH": { bg: "#ff0065", ink: "#fff" },
   PROTOTYPING: { bg: "#8ea3af", ink: "#fff" },
   FRONTEND: { bg: "#c6e2ff", ink: "#4e0223" },
+  "FRONTEND PROGRAMMING": { bg: "#c6e2ff", ink: "#4e0223" },
+  "UI/UX DESIGN": { bg: "#386592", ink: "#fff" },
+  "GRAPHIC DESIGN": { bg: "#970000", ink: "#fff" },
+  "PITCH DECK": { bg: "#8ea3af", ink: "#fff" },
 };
 
 // Pill colours from the original menu, for any other tag, in order of first use.

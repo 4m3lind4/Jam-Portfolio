@@ -636,3 +636,8 @@
 .k3d-on .oven-body, .k3d-on .tray, .k3d-on .door { opacity: 0 !important; }
 .kitchen-credits { max-width: 60rem; margin: 2rem auto 0; padding: 0 var(--gutter, 1.5rem); font-size: 0.75rem; color: rgba(249, 247, 235, 0.6); }
 .kitchen-credits a { color: inherit; }
+/* The 3D whisk takes the drawn one's place in the bowl. */
+.k3d-whisk .whisk { opacity: 0 !important; }
+/* The 3D pendant lamp hangs in place of the drawn shade; the light cone and
+   the pull cord stay drawn. */
+.k3d-lamp .lamp-rig { opacity: 0; }
