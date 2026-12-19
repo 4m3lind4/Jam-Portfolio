@@ -14,7 +14,9 @@
   --focus: #2f5bea;
   /* Jam pink: hovers on anything clickable, and key points in the text. */
   --jam-pink: #e5567a;
-  --jam-pink-dark: #b3124e; /* bold key words */
+  --jam-pink-dark: #b3124e;
+  /* Bright Jam pink: links, bold key words and the scroll prompts. */
+  --jam-bright: #ff0866;
 
   --font-display: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
   --font-body: "Atkinson Hyperlegible", "Helvetica Neue", Arial, sans-serif;
@@ -383,15 +385,15 @@ body .site-header { padding-right: max(var(--gutter), 4.75rem); }
   gap: 0.1rem;
   padding: 0.5rem 1.1rem 0.35rem;
   border-radius: 999px;
-  background: rgba(44, 7, 20, 0.82);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-  color: var(--cream);
+  background: var(--jam-bright);
+  box-shadow: 0 4px 14px rgba(255, 8, 102, 0.4);
+  color: #fff;
   font: 700 0.72rem/1 var(--font-display);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   text-decoration: none;
 }
-.case-scroll:hover { color: #ffc2d6; text-decoration: none; }
+.case-scroll:hover { color: #fff; background: #e0005a; text-decoration: none; }
 .case-scroll-arrow { font-size: 1.3rem; animation: case-scroll 1.6s ease-in-out infinite; }
 @keyframes case-scroll { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .case-scroll-arrow { animation: none; } }
@@ -616,12 +618,20 @@ body .site-header { padding-right: max(var(--gutter), 4.75rem); }
 
 /* ---------- Key points ----------
    Bold words in the write-ups are the key points, so they're picked out in
-   dark Jam pink. */
+   bright Jam pink, the same as the links. */
 .prose strong, .prose b,
 .scene-ticket strong, .scene-ticket b,
 .brought strong, .brought b,
 .about .comments strong, .about .comments b,
-.about .body strong { color: var(--jam-pink-dark); }
+.about .body strong { color: var(--jam-bright); }
+
+/* Links in the writing, on every page: bright Jam pink and bold. */
+.prose a, .scene-ticket a, .ticket-links a, .brought a,
+.kitchen-demo a, .kitchen-credits a, .gal-box-copy a,
+.case-card-body a:not(.btn), .case-ticket a { color: var(--jam-bright); font-weight: 700; }
+.prose a:hover, .scene-ticket a:hover, .ticket-links a:hover, .brought a:hover,
+.kitchen-demo a:hover, .kitchen-credits a:hover, .gal-box-copy a:hover,
+.case-card-body a:not(.btn):hover, .case-ticket a:hover { color: #c8004f; }
 
 /* ---------- Project gallery: kiosks in 3D frames ---------- */
 .gallery { max-width: 72rem; margin: 0 auto; padding: 1rem var(--gutter, 1.5rem) 4rem; }
@@ -726,3 +736,29 @@ body .site-header { padding-right: max(var(--gutter), 4.75rem); }
   .site-header { gap: 0.6rem; }
   .site-header nav { gap: 0.8rem; font-size: 0.95rem; }
 }
+
+/* ---------- Header on scroll ----------
+   Scrolling down slides the header away; scrolling up brings it straight
+   back, over whatever you're reading. Pages with the header in the flow keep
+   it stuck to the top; pages where it floats over the art keep it fixed. Once
+   you're past the top it gets a backing so it reads over anything. */
+.site-header { transition: transform 0.35s ease; }
+body:not(.page-home):not(.page-kitchen):not(.page-about) .site-header { position: sticky; top: 0; z-index: 30; }
+body.page-home .site-header, body.page-kitchen .site-header { position: fixed; z-index: 30; }
+.nav-hidden .site-header { transform: translateY(-110%); }
+.nav-hidden .page-about .site-header { transform: translateY(calc(-100% - 30px)); }
+/* The backing is its own full-width layer that fades in and out, so arriving
+   back at the very top eases the header back to clear instead of flashing. */
+body:not(.page-about) .site-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(50% - 50vw);
+  background: var(--nav-bg, rgba(245, 246, 248, 0.95));
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+.nav-scrolled body:not(.page-about) .site-header::before { opacity: 1; }
+.page-home, .page-kitchen { --nav-bg: rgba(44, 7, 20, 0.92); }
+@media (prefers-reduced-motion: reduce) { .site-header, .site-header::before { transition: none; } }

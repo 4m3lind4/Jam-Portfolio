@@ -14,6 +14,8 @@ import { PHONE, SCREEN_PX, SCREEN_CORNERS, buildPhone, quadMatrix } from "./phon
 
 const box = document.querySelector(".jam-phone");
 const menu = document.querySelector(".menu-section");
+// Pages where the phone waits in the corner the whole time, as at the menu.
+const corner = !menu && document.body.classList.contains("page-kitchen--periodt");
 
 // What Jam texts back. `history` is the chat so far: [{ from: "you" | "jam", text }].
 async function reply(text, history) {
@@ -22,9 +24,10 @@ async function reply(text, history) {
   return `Thanks for the message! My chatbot is still in the kitchen, so for now the quickest way to reach me is ${email || "the Contact link up top"}.`;
 }
 
-// On every page: in the restaurant it waits in the corner of the menu;
-// anywhere else it stays out of sight until the Questions tab calls it up,
-// over whatever you were looking at, and goes back down when you're done.
+// On every page: in the restaurant it waits in the corner of the menu, and on
+// the PeriodT kitchen it waits in the corner all the way down; anywhere else
+// it stays out of sight until the Questions tab calls it up, over whatever
+// you were looking at, and goes back down when you're done.
 if (box) init();
 
 function init() {
@@ -36,7 +39,7 @@ function init() {
   const form = chat.querySelector(".jp-form");
   const input = chat.querySelector("#jp-input");
   const history = [];
-  let state = "away"; // away (not at the menu yet), corner, open
+  let state = corner ? "corner" : "away"; // away (not at the menu yet), corner, open
   let greeted = false;
   let bubbleTimer = null;
   let talk = null;
@@ -74,6 +77,20 @@ function init() {
     }
     if (!here) hideBubble();
   }, { threshold: 0.2 }).observe(menu);
+
+  if (corner) {
+    box.classList.add("is-here");
+    // Jam pipes up once you reach the finished app.
+    const end = document.getElementById("plated");
+    if (end) {
+      const seen = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting || state === "open") return;
+        seen.disconnect();
+        setTimeout(showBubble, REDUCED ? 0 : 900);
+      }, { threshold: 0.3 });
+      seen.observe(end);
+    }
+  }
 
   // ---- The chat
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -180,7 +197,7 @@ function init() {
   }
   function close() {
     if (state !== "open") return;
-    state = menuInView() ? "corner" : "away";
+    state = corner || menuInView() ? "corner" : "away";
     box.classList.remove("is-open");
     box.classList.toggle("is-here", state === "corner");
     root.classList.remove("jp-locked");
@@ -224,7 +241,7 @@ function init() {
   // ---- The 3D phone
   // Away from the menu the 3D phone isn't set up until it's first called for.
   let gl = null;
-  let lazy3D = !menu;
+  let lazy3D = !menu && !corner;
   function start() {
     if (!REDUCED) {
       try { gl = document.createElement("canvas").getContext("webgl2") ? start3D() : null; } catch (e) { console.warn(e); gl = null; }

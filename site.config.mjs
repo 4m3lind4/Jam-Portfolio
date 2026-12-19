@@ -118,7 +118,7 @@ export default {
         {
           slug: "envent",
           image: "kiosk.png",
-          icon: "envent-icon.png",
+          icon: "envent-icon.svg",
           tags: ["GRAPHIC DESIGN", "UI DESIGN", "UX RESEARCH"],
           blurb: "Helping visitors find their way through unfamiliar spaces.",
         },
